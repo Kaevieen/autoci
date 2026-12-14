@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class ProjectAnalysisServiceTest {
+class AIProjectServiceTest {
 
     @TempDir
     Path project;
@@ -21,11 +21,11 @@ class ProjectAnalysisServiceTest {
         Files.createDirectories(project.resolve("src"));
         Files.createDirectories(project.resolve(".git"));
 
-        assertThat(ProjectAnalysisService.topLevelEntries(project)).containsExactly("pom.xml", "src/");
+        assertThat(AIProjectService.topLevelEntries(project)).containsExactly("pom.xml", "src/");
     }
 
     @Test
     void unreadableFolderGivesEmptyList() {
-        assertThat(ProjectAnalysisService.topLevelEntries(project.resolve("missing"))).isEmpty();
+        assertThat(AIProjectService.topLevelEntries(project.resolve("missing"))).isEmpty();
     }
 }

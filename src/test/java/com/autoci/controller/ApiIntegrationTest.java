@@ -127,4 +127,11 @@ class ApiIntegrationTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.title").value("AI unavailable"));
     }
+
+    @Test
+    void aiRecommendReportsUnavailableWhenAIIsOff() throws Exception {
+        postJson("/api/ai/recommend", pathBody(project))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.title").value("AI unavailable"));
+    }
 }

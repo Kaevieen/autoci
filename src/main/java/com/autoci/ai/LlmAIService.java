@@ -10,6 +10,7 @@ import java.util.Map;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
+import com.autoci.model.AIRecommendation;
 import com.autoci.model.ProjectAnalysis;
 import com.autoci.model.ProjectInfo;
 
@@ -20,20 +21,34 @@ import tools.jackson.databind.json.JsonMapper;
 public class LlmAIService implements AIService {
 
     private final AIClient client;
-    private final ProjectAnalysisParser parser;
+    private final ProjectAnalysisParser analysisParser;
+    private final CIRecommendationParser recommendationParser;
     private final String analysisPrompt;
+    private final String recommendationPrompt;
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
-    public LlmAIService(AIClient client, ProjectAnalysisParser parser) {
+    public LlmAIService(AIClient client, ProjectAnalysisParser analysisParser,
+            CIRecommendationParser recommendationParser) {
         this.client = client;
-        this.parser = parser;
+        this.analysisParser = analysisParser;
+        this.recommendationParser = recommendationParser;
         this.analysisPrompt = loadPrompt("prompts/project-analysis.txt");
+        this.recommendationPrompt = loadPrompt("prompts/ci-recommendation.txt");
     }
 
     @Override
     public ProjectAnalysis analyzeProject(ProjectInfo project, List<String> topLevelEntries) {
+        return analysisParser.parse(ask(analysisPrompt, project, topLevelEntries));
+    }
+
+    @Override
+    public AIRecommendation recommendCI(ProjectInfo project, List<String> topLevelEntries) {
+        return recommendationParser.parse(ask(recommendationPrompt, project, topLevelEntries));
+    }
+
+    private String ask(String systemPrompt, ProjectInfo project, List<String> topLevelEntries) {
         String facts = jsonMapper.writeValueAsString(facts(project, topLevelEntries));
-        return parser.parse(client.completeJson(new AIPrompt(analysisPrompt, facts)));
+        return client.completeJson(new AIPrompt(systemPrompt, facts));
     }
 
     /**

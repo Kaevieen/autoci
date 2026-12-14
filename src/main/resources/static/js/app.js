@@ -85,6 +85,8 @@ async function loadAIInsights(projectPath) {
     const requestId = ++aiRequestId;
     $("ai-section").hidden = false;
     $("ai-result").hidden = true;
+    $("recommend-result").hidden = true;
+    $("recommend-status").textContent = "";
     $("ai-status").textContent = "Asking AI…";
     try {
         const analysis = await postJson("/api/ai/analyze", { projectPath });
@@ -105,6 +107,57 @@ async function loadAIInsights(projectPath) {
         $("ai-status").textContent = `AI insights not available: ${error.message}`;
     }
 }
+
+// --- AI recommendations (on request: a second AI call takes time) ---
+
+const TRIGGER_NAMES = { PUSH: "push", PULL_REQUEST: "pull request" };
+
+/** Shows true/false as Yes/No, and null as "No opinion". */
+const opinion = (value) => (value === null || value === undefined ? "No opinion" : yesNo(value));
+
+function showRecommendation(rec) {
+    const rows = [
+        ["Triggers", rec.triggers.length ? rec.triggers.map((t) => TRIGGER_NAMES[t]).join(", ") : "No opinion"],
+        ["Java version", rec.javaVersion ?? "No opinion"],
+        ["Run tests", opinion(rec.runTests)],
+        ["Maven cache", opinion(rec.useMavenCache)],
+        ["Test command", rec.testCommand ?? "No opinion"],
+        ["Build command", rec.buildCommand ?? "No opinion"],
+    ];
+    const list = $("recommendations");
+    list.replaceChildren();
+    for (const [label, value] of rows) {
+        const dt = document.createElement("dt");
+        const dd = document.createElement("dd");
+        dt.textContent = label;
+        dd.textContent = value;
+        list.append(dt, dd);
+    }
+    const reasons = $("recommend-reasons");
+    reasons.replaceChildren();
+    for (const reason of rec.reasons) {
+        const li = document.createElement("li");
+        li.textContent = reason;
+        reasons.append(li);
+    }
+    $("recommend-result").hidden = false;
+}
+
+$("recommend-button").addEventListener("click", (event) => {
+    const projectPath = lastPath;
+    withBusy(event.currentTarget, async () => {
+        $("recommend-status").textContent = "Asking AI…";
+        $("recommend-result").hidden = true;
+        try {
+            const rec = await postJson("/api/ai/recommend", { projectPath });
+            if (projectPath !== lastPath) return; // a different project was analyzed meanwhile
+            $("recommend-status").textContent = "";
+            showRecommendation(rec);
+        } catch (error) {
+            $("recommend-status").textContent = `AI recommendations not available: ${error.message}`;
+        }
+    });
+});
 
 // --- Generate ---
 

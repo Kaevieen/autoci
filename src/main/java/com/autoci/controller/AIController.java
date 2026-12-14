@@ -5,8 +5,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.autoci.model.AIRecommendation;
 import com.autoci.model.ProjectAnalysis;
-import com.autoci.service.ProjectAnalysisService;
+import com.autoci.service.AIProjectService;
 
 /**
  * AI features. Separate from /api/projects/analyze on purpose: AI answers can take
@@ -16,14 +17,20 @@ import com.autoci.service.ProjectAnalysisService;
 @RequestMapping("/api/ai")
 public class AIController {
 
-    private final ProjectAnalysisService analysisService;
+    private final AIProjectService aiProjectService;
 
-    public AIController(ProjectAnalysisService analysisService) {
-        this.analysisService = analysisService;
+    public AIController(AIProjectService aiProjectService) {
+        this.aiProjectService = aiProjectService;
     }
 
     @PostMapping("/analyze")
     public ProjectAnalysis analyze(@RequestBody ProjectRequest request) {
-        return analysisService.analyzeWithAI(request.toPath());
+        return aiProjectService.analyzeWithAI(request.toPath());
+    }
+
+    /** Suggestions only: nothing here changes the generated CI. */
+    @PostMapping("/recommend")
+    public AIRecommendation recommend(@RequestBody ProjectRequest request) {
+        return aiProjectService.recommendWithAI(request.toPath());
     }
 }
