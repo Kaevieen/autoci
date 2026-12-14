@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AutoCI</title>
+    <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header>
+    <h1>AutoCI</h1>
+    <p>AI-assisted CI automation</p>
+</header>
+
+<main>
+    <section>
+        <h2>Repository</h2>
+        <form id="analyze-form">
+            <label for="project-path">Project folder on this machine</label>
+            <div class="row">
+                <input id="project-path" type="text" placeholder="/path/to/project" required>
+                <button type="submit">Analyze project</button>
+            </div>
+        </form>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="analysis-section" hidden>
+        <h2>Project analysis</h2>
+        <dl id="analysis"></dl>
+        <button id="generate-button" type="button">Generate CI</button>
+    </section>
+
+    <section id="workflow-section" hidden>
+        <h2>Generated CI</h2>
+        <p class="hint">
+            <code id="workflow-path"></code>: review and edit below, then validate.
+            Nothing is saved to your project.
+        </p>
+        <textarea id="workflow" spellcheck="false" rows="22" aria-label="Workflow YAML"></textarea>
+        <div class="row">
+            <button id="validate-button" type="button">Validate</button>
+            <button id="copy-button" type="button" class="secondary">Copy</button>
+            <button id="download-button" type="button" class="secondary">Download ci.yml</button>
+        </div>
+        <div id="validation" aria-live="polite"></div>
+    </section>
+</main>
+
+<script src="js/app.js"></script>
+</body>
+</html>

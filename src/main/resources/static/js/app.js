@@ -1,0 +1,144 @@
+// AutoCI frontend: calls the REST API and shows the results.
+// Server data is always inserted with textContent, never innerHTML,
+// so a folder name or YAML line can't inject HTML or scripts into the page.
+
+const $ = (id) => document.getElementById(id);
+
+let lastPath = "";
+
+/** POSTs JSON and returns the parsed response, or throws with the server's error message. */
+async function postJson(url, body) {
+    const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.detail || data.title || `Request failed (${response.status})`);
+    }
+    return data;
+}
+
+function showMessage(text, isError = false) {
+    $("message").textContent = text;
+    $("message").className = isError ? "message error" : "message";
+}
+
+/** Disables a button while its request runs, so it can't be sent twice. */
+async function withBusy(button, action) {
+    button.disabled = true;
+    try {
+        await action();
+    } catch (error) {
+        showMessage(error.message, true);
+    } finally {
+        button.disabled = false;
+    }
+}
+
+// --- Analyze ---
+
+const yesNo = (value) => (value ? "Yes" : "No");
+const orNone = (value) => value ?? "Not detected";
+
+function showAnalysis(project) {
+    const rows = [
+        ["Language", project.language],
+        ["Build tool", project.buildTool],
+        ["Framework", orNone(project.framework)],
+        ["Testing", orNone(project.testFramework)],
+        ["Java version", orNone(project.javaVersion)],
+        ["Tests folder", yesNo(project.hasTests)],
+        ["Docker", yesNo(project.hasDocker)],
+    ];
+    const list = $("analysis");
+    list.replaceChildren();
+    for (const [label, value] of rows) {
+        const dt = document.createElement("dt");
+        const dd = document.createElement("dd");
+        dt.textContent = label;
+        dd.textContent = value;
+        list.append(dt, dd);
+    }
+    $("analysis-section").hidden = false;
+    $("generate-button").hidden = !project.supported;
+    showMessage(project.supported ? "" : "AutoCI currently supports Java + Maven projects only.", !project.supported);
+}
+
+$("analyze-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const button = event.submitter;
+    withBusy(button, async () => {
+        showMessage("");
+        $("workflow-section").hidden = true;
+        lastPath = $("project-path").value.trim();
+        showAnalysis(await postJson("/api/projects/analyze", { projectPath: lastPath }));
+    });
+});
+
+// --- Generate ---
+
+$("generate-button").addEventListener("click", (event) => {
+    withBusy(event.currentTarget, async () => {
+        const result = await postJson("/api/ci/generate", { projectPath: lastPath });
+        $("workflow-path").textContent = result.file.path;
+        $("workflow").value = result.file.content;
+        $("workflow-section").hidden = false;
+        showValidation(result.validation);
+    });
+});
+
+// --- Validate ---
+
+function issueList(title, items, className) {
+    const fragment = document.createDocumentFragment();
+    if (items.length === 0) return fragment;
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    const list = document.createElement("ul");
+    list.className = className;
+    for (const item of items) {
+        const li = document.createElement("li");
+        li.textContent = item;
+        list.append(li);
+    }
+    fragment.append(heading, list);
+    return fragment;
+}
+
+function showValidation(result) {
+    const status = document.createElement("p");
+    status.className = result.valid ? "status-ok" : "status-bad";
+    status.textContent = result.valid ? "✓ Workflow is valid" : "✗ Workflow has errors";
+    $("validation").replaceChildren(
+        status,
+        issueList("Errors", result.errors, "errors"),
+        issueList("Warnings", result.warnings, "warnings"));
+}
+
+$("validate-button").addEventListener("click", (event) => {
+    withBusy(event.currentTarget, async () => {
+        showValidation(await postJson("/api/ci/validate", { content: $("workflow").value }));
+    });
+});
+
+// --- Copy and download (in the browser only; nothing is written on the server) ---
+
+$("copy-button").addEventListener("click", async () => {
+    try {
+        await navigator.clipboard.writeText($("workflow").value);
+        showMessage("Copied to clipboard.");
+    } catch {
+        showMessage("Could not copy; select the text and copy it manually.", true);
+    }
+});
+
+$("download-button").addEventListener("click", () => {
+    const blob = new Blob([$("workflow").value], { type: "text/yaml" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "ci.yml";
+    link.click();
+    URL.revokeObjectURL(link.href);
+});
