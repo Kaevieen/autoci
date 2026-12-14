@@ -192,6 +192,18 @@ async function showJobs(runId, target) {
         const li = document.createElement("li");
         const failed = job.failedSteps.length ? ` · failed step: ${job.failedSteps.join(", ")}` : "";
         li.append(stateBadge(job.state), document.createTextNode(`${job.name}${failed} `), gitHubLink(job.url, "log"));
+        if (job.state === "FAILURE") {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "secondary";
+            button.textContent = "Analyze failure";
+            const report = document.createElement("div");
+            button.addEventListener("click", () => withBusy(button, async () => {
+                report.replaceChildren(renderReport(await getJson(
+                    `/api/github/jobs/${job.id}/failure?repository=${repository}`)));
+            }));
+            li.append(" ", button, report);
+        }
         target.append(li);
     }
     if (jobs.length === 0) target.textContent = "No jobs.";
@@ -199,6 +211,42 @@ async function showJobs(runId, target) {
 
 $("ci-refresh-button").addEventListener("click", (event) => {
     withBusy(event.currentTarget, refreshCIStatus);
+});
+
+// --- Failure analysis (deterministic; the server masks secrets) ---
+
+function renderReport(report) {
+    const box = document.createElement("div");
+    box.className = "report";
+    const title = document.createElement("p");
+    title.className = report.category === "NO_FAILURE_FOUND" ? "status-ok" : "status-bad";
+    title.textContent = report.title + (report.failedStep ? ` in step "${report.failedStep}"` : "");
+    const hint = document.createElement("p");
+    hint.textContent = report.hint;
+    box.append(title, hint,
+        issueList("Failing tests", report.failedTests, "errors"),
+        issueList("Error lines", report.errorLines, "errors"));
+    if (report.excerpt.length) {
+        const heading = document.createElement("h3");
+        heading.textContent = "Log excerpt";
+        const pre = document.createElement("pre");
+        pre.textContent = report.excerpt.join("\n");
+        box.append(heading, pre);
+    }
+    if (report.truncated) {
+        const note = document.createElement("p");
+        note.className = "hint";
+        note.textContent = "The log was very large: only its end was analyzed.";
+        box.append(note);
+    }
+    return box;
+}
+
+$("log-button").addEventListener("click", (event) => {
+    withBusy(event.currentTarget, async () => {
+        const report = await postJson("/api/logs/analyze", { log: $("log-input").value });
+        $("log-report").replaceChildren(renderReport(report));
+    });
 });
 
 // --- AI insights (optional: AI may be off or slow) ---

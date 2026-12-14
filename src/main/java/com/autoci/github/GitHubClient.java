@@ -1,6 +1,12 @@
 package com.autoci.github;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
@@ -13,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -90,12 +97,33 @@ public class GitHubClient {
     record JobsResponse(List<Job> jobs) {
     }
 
+    /** A log as read: the text, and whether only its end was kept. */
+    public record LogText(String text, boolean truncated) {
+    }
+
+    /** Logs can be huge; failures are at the end, so only the last 5 MB are kept. */
+    static final int MAX_LOG_BYTES = 5_000_000;
+
     private final RestClient restClient;
     private final boolean hasToken;
 
     @Autowired
     public GitHubClient(GitHubProperties properties) {
-        this(properties, RestClient.builder());
+        this(properties, RestClient.builder().requestFactory(noRedirects()));
+    }
+
+    /**
+     * Redirects are handled by hand (see {@link #jobLog}), so the token is never
+     * carried along to another host.
+     */
+    private static JdkClientHttpRequestFactory noRedirects() {
+        HttpClient http = HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .connectTimeout(Duration.ofSeconds(10))
+                .build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
+        factory.setReadTimeout(Duration.ofSeconds(60));
+        return factory;
     }
 
     /** For tests: lets them pass a builder connected to a fake server. */
@@ -106,7 +134,15 @@ public class GitHubClient {
                 .defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
                 .defaultHeader("X-GitHub-Api-Version", "2022-11-28");
         if (hasToken) {
-            builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + properties.token());
+            // Added per request, and only for the API host: never to a download link elsewhere.
+            String apiHost = URI.create(properties.apiUrl()).getHost();
+            String token = properties.token();
+            builder.requestInterceptor((request, body, execution) -> {
+                if (apiHost.equalsIgnoreCase(request.getURI().getHost())) {
+                    request.getHeaders().setBearerAuth(token);
+                }
+                return execution.execute(request, body);
+            });
         }
         this.restClient = builder.build();
         log.info("GitHub: {}", properties);
@@ -190,6 +226,72 @@ public class GitHubClient {
     }
 
     /**
+     * The log of one job. GitHub answers with a redirect to a short-lived signed
+     * link; that link is fetched separately, without the token.
+     */
+    public LogText jobLog(GitHubRepository repo, long jobId) {
+        try {
+            URI location = restClient.get()
+                    .uri("/repos/{o}/{n}/actions/jobs/{id}/logs", repo.owner(), repo.name(), jobId)
+                    .exchange((request, response) -> {
+                        if (response.getStatusCode().is3xxRedirection()) {
+                            return response.getHeaders().getLocation();
+                        }
+                        throw new RestClientResponseException("Log request failed", response.getStatusCode(),
+                                "", null, null, null);
+                    });
+            if (location == null || !"https".equals(location.getScheme())) {
+                throw new GitHubException(HttpStatus.BAD_GATEWAY, "GitHub returned an unexpected log location");
+            }
+            return restClient.get().uri(location).accept(MediaType.ALL)
+                    .exchange((request, response) -> {
+                        if (!response.getStatusCode().is2xxSuccessful()) {
+                            throw new RestClientResponseException("Log download failed", response.getStatusCode(),
+                                    "", null, null, null);
+                        }
+                        return readTail(response.getBody(), MAX_LOG_BYTES);
+                    });
+        } catch (RestClientException e) {
+            throw translate(repo, e);
+        } catch (UncheckedIOException e) {
+            throw new GitHubException(HttpStatus.BAD_GATEWAY, "Could not read the log from GitHub", e);
+        }
+    }
+
+    /** Reads a stream, keeping only its last maxBytes bytes (cut at a line start). */
+    static LogText readTail(InputStream in, int maxBytes) {
+        try (in) {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[64 * 1024];
+            boolean truncated = false;
+            for (int n; (n = in.read(chunk)) > 0;) {
+                buffer.write(chunk, 0, n);
+                if (buffer.size() > 2 * maxBytes) {
+                    byte[] all = buffer.toByteArray();
+                    buffer.reset();
+                    buffer.write(all, all.length - maxBytes, maxBytes);
+                    truncated = true;
+                }
+            }
+            byte[] all = buffer.toByteArray();
+            int from = 0;
+            if (all.length > maxBytes) {
+                from = all.length - maxBytes;
+                truncated = true;
+            }
+            if (truncated) {
+                while (from < all.length && all[from] != '\n') {
+                    from++;
+                }
+                from = Math.min(from + 1, all.length);
+            }
+            return new LogText(new String(all, from, all.length - from, StandardCharsets.UTF_8), truncated);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
      * The path goes into the URL as-is: passed as a {variable}, its "/" would be
      * encoded as %2F and GitHub would look for the wrong file.
      */
@@ -225,7 +327,7 @@ public class GitHubClient {
             case 401 -> new GitHubException(HttpStatus.BAD_GATEWAY,
                     "GitHub rejected the token: check GITHUB_TOKEN", e);
             case 403 -> new GitHubException(HttpStatus.BAD_GATEWAY, hasToken
-                    ? "The token is not allowed to do this: it needs Contents, Pull requests and Workflows (read and write)"
+                    ? "The token is not allowed to do this: it needs Contents, Pull requests and Workflows (read and write), and Actions (read)"
                     : "GitHub refused the request: set GITHUB_TOKEN (anonymous access is rate-limited)", e);
             case 404 -> new GitHubException(HttpStatus.NOT_FOUND, hasToken
                     ? "Repository " + repo + " not found, or the token cannot see it"

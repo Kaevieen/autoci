@@ -84,3 +84,6 @@ fieldset.source label { font-weight: normal; display: inline-flex; gap: 0.3rem; 
 .state.FAILURE, .state.NEEDS_ACTION { color: var(--error); }
 .state.RUNNING, .state.QUEUED { color: var(--warn); }
 .state.CANCELLED, .state.SKIPPED, .state.UNKNOWN { color: var(--muted); }
+
+.report { border-left: 3px solid var(--error); padding-left: 0.75rem; margin: 0.5rem 0; }
+.report pre { background: #f5f5f5; padding: 0.5rem; overflow-x: auto; font-size: 0.85rem; max-height: 20rem; }

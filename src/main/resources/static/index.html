@@ -45,6 +45,16 @@
         <ul id="ci-runs" class="runs"></ul>
     </section>
 
+    <section>
+        <h2>Analyze a CI log</h2>
+        <p class="hint">Paste the log of a failed job. Secrets in it are masked before anything is shown.</p>
+        <textarea id="log-input" spellcheck="false" rows="8" aria-label="CI log"></textarea>
+        <div class="row">
+            <button id="log-button" type="button">Analyze log</button>
+        </div>
+        <div id="log-report" aria-live="polite"></div>
+    </section>
+
     <section id="ai-section" hidden>
         <h2>AI insights</h2>
         <p id="ai-status" class="hint" aria-live="polite"></p>

@@ -15,6 +15,8 @@ import org.springframework.web.server.ResponseStatusException;
 import com.autoci.github.GitHubRepository;
 import com.autoci.github.PullRequestResult;
 import com.autoci.github.PullRequestService;
+import com.autoci.logs.FailureAnalysisService;
+import com.autoci.logs.FailureReport;
 import com.autoci.monitor.CIJob;
 import com.autoci.monitor.CIStatus;
 import com.autoci.monitor.CIStatusService;
@@ -30,10 +32,20 @@ public class GitHubController {
 
     private final PullRequestService pullRequestService;
     private final CIStatusService ciStatusService;
+    private final FailureAnalysisService failureAnalysisService;
 
-    public GitHubController(PullRequestService pullRequestService, CIStatusService ciStatusService) {
+    public GitHubController(PullRequestService pullRequestService, CIStatusService ciStatusService,
+            FailureAnalysisService failureAnalysisService) {
         this.pullRequestService = pullRequestService;
         this.ciStatusService = ciStatusService;
+        this.failureAnalysisService = failureAnalysisService;
+    }
+
+    /** Why a job failed, from its log (needs GITHUB_TOKEN: GitHub serves no logs anonymously). */
+    @GetMapping("/jobs/{jobId}/failure")
+    public FailureReport jobFailure(@PathVariable long jobId, @RequestParam String repository) {
+        GitHubRepository repo = parse(repository);
+        return failureAnalysisService.analyzeJob(repo, positive(jobId, "job"));
     }
 
     /** The newest GitHub Actions runs of a repository. */
@@ -45,10 +57,7 @@ public class GitHubController {
     /** The jobs of one run, with their failed steps. */
     @GetMapping("/runs/{runId}/jobs")
     public List<CIJob> jobs(@PathVariable long runId, @RequestParam String repository) {
-        if (runId <= 0) {
-            throw new InvalidProjectPathException("Invalid run id");
-        }
-        return ciStatusService.jobs(parse(repository), runId);
+        return ciStatusService.jobs(parse(repository), positive(runId, "run"));
     }
 
     @PostMapping("/pull-request")
@@ -57,6 +66,13 @@ public class GitHubController {
             throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Workflow is too large");
         }
         return pullRequestService.propose(parse(request.repository()), request.content());
+    }
+
+    private static long positive(long id, String what) {
+        if (id <= 0) {
+            throw new InvalidProjectPathException("Invalid " + what + " id");
+        }
+        return id;
     }
 
     private static GitHubRepository parse(String repository) {

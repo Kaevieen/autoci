@@ -22,8 +22,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** Calls the REST endpoints through the full Spring stack, with real scanner, generator and validator. */
-@SpringBootTest
+/**
+ * Calls the REST endpoints through the full Spring stack, with real scanner, generator and validator.
+ * No GitHub token and no AI, whatever the developer has set in their shell.
+ */
+@SpringBootTest(properties = {"autoci.github.token=", "autoci.ai.enabled=false"})
 @AutoConfigureMockMvc
 class ApiIntegrationTest {
 
@@ -186,5 +189,27 @@ class ApiIntegrationTest {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/github/runs/abc/jobs").param("repository", "octo/app"))
                 .andExpect(status().isBadRequest());
+    }
+
+    // --- Failure analysis ---
+
+    @Test
+    void analyzesAPastedLog() throws Exception {
+        postJson("/api/logs/analyze", "{\"log\": \"[ERROR] Could not find artifact x:y:jar:1.0\\n\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("DEPENDENCY_RESOLUTION"))
+                .andExpect(jsonPath("$.hint").isNotEmpty());
+    }
+
+    @Test
+    void blankLogIsRejected() throws Exception {
+        postJson("/api/logs/analyze", "{\"log\": \"  \"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void gitHubJobLogNeedsAToken() throws Exception {
+        mockMvc.perform(get("/api/github/jobs/7/failure").param("repository", "octo/app"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value(containsString("GITHUB_TOKEN")));
     }
 }

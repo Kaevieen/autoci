@@ -1,0 +1,21 @@
+2026-12-14T09:00:01.1000000Z ##[group]Run actions/checkout@v7
+2026-12-14T09:00:01.2000000Z with:
+2026-12-14T09:00:02.0000000Z ##[endgroup]
+2026-12-14T09:00:10.0000000Z ##[group]Run mvn -B test
+2026-12-14T09:00:10.1000000Z mvn -B test
+2026-12-14T09:00:10.2000000Z shell: /usr/bin/bash -e {0}
+2026-12-14T09:00:10.3000000Z env:
+2026-12-14T09:00:10.4000000Z   DB_PASSWORD=hunter2hunter2
+2026-12-14T09:00:10.5000000Z ##[endgroup]
+2026-12-14T09:00:20.0000000Z [[1;34mINFO[m] Running com.example.CalculatorTest
+2026-12-14T09:00:21.0000000Z [[1;31mERROR[m] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.05 s <<< FAILURE! -- in com.example.CalculatorTest
+2026-12-14T09:00:21.1000000Z [[1;31mERROR[m] com.example.CalculatorTest.addsNumbers -- Time elapsed: 0.01 s <<< FAILURE!
+2026-12-14T09:00:21.2000000Z org.opentest4j.AssertionFailedError: expected: <4> but was: <5>
+2026-12-14T09:00:22.0000000Z [[1;34mINFO[m] Results:
+2026-12-14T09:00:22.1000000Z [[1;31mERROR[m] Failures: 
+2026-12-14T09:00:22.2000000Z [[1;31mERROR[m]   CalculatorTest.addsNumbers:12 expected: <4> but was: <5>
+2026-12-14T09:00:22.3000000Z [[1;31mERROR[m] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0
+2026-12-14T09:00:23.0000000Z [[1;31mERROR[m] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.4:test (default-test) on project demo: There are test failures.
+2026-12-14T09:00:23.1000000Z [[1;31mERROR[m] -> [Help 1]
+2026-12-14T09:00:23.2000000Z [[1;31mERROR[m] Re-run Maven using the -X switch to enable full debug logging.
+2026-12-14T09:00:24.0000000Z ##[error]Process completed with exit code 1.

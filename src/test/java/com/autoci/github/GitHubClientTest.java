@@ -178,4 +178,53 @@ class GitHubClientTest {
             assertThat(job.steps()).extracting(GitHubClient.JobStep::name).containsExactly("Run tests");
         });
     }
+
+    @Test
+    void downloadsJobLogWithoutSendingTheTokenToTheDownloadHost() {
+        GitHubClient github = client("test-token");
+        String signed = "https://results-receiver.actions.githubusercontent.com/log?sig=abc%2Bdef";
+        server.expect(requestTo(API + "/repos/octo/app/actions/jobs/7/logs"))
+                .andExpect(header("Authorization", "Bearer test-token"))
+                .andRespond(withStatus(HttpStatus.FOUND).location(java.net.URI.create(signed)));
+        server.expect(requestTo(signed))
+                .andExpect(headerDoesNotExist("Authorization"))
+                .andRespond(withSuccess("line 1\n[ERROR] boom\n", MediaType.TEXT_PLAIN));
+
+        GitHubClient.LogText log = github.jobLog(REPO, 7);
+
+        assertThat(log.text()).isEqualTo("line 1\n[ERROR] boom\n");
+        assertThat(log.truncated()).isFalse();
+        server.verify();
+    }
+
+    @Test
+    void refusesANonHttpsLogLocation() {
+        GitHubClient github = client("test-token");
+        server.expect(requestTo(API + "/repos/octo/app/actions/jobs/7/logs"))
+                .andRespond(withStatus(HttpStatus.FOUND).location(java.net.URI.create("http://evil.example.com/log")));
+
+        assertThatThrownBy(() -> github.jobLog(REPO, 7)).isInstanceOf(GitHubException.class)
+                .hasMessageContaining("unexpected log location");
+    }
+
+    @Test
+    void jobLogErrorsAreTranslated() {
+        GitHubClient github = client("test-token");
+        server.expect(requestTo(API + "/repos/octo/app/actions/jobs/7/logs"))
+                .andRespond(withStatus(HttpStatus.FORBIDDEN));
+
+        assertThatThrownBy(() -> github.jobLog(REPO, 7)).isInstanceOf(GitHubException.class)
+                .hasMessageContaining("Actions (read)");
+    }
+
+    @Test
+    void readTailKeepsOnlyTheEndFromALineStart() {
+        String log = "first line\nsecond line\nthird line\n";
+
+        GitHubClient.LogText tail = GitHubClient.readTail(
+                new java.io.ByteArrayInputStream(log.getBytes(java.nio.charset.StandardCharsets.UTF_8)), 15);
+
+        assertThat(tail.truncated()).isTrue();
+        assertThat(tail.text()).isEqualTo("third line\n");
+    }
 }
