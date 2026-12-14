@@ -12,6 +12,8 @@ import com.autoci.generator.GeneratedFileWriter;
 import com.autoci.model.CIConfiguration;
 import com.autoci.model.ProjectInfo;
 import com.autoci.scanner.ProjectScanner;
+import com.autoci.validator.CIValidator;
+import com.autoci.validator.ValidationResult;
 
 /**
  * Runs the whole pipeline: scan → configuration → generated file.
@@ -26,11 +28,14 @@ public class CIGenerationService {
 
     private final ProjectScanner scanner;
     private final CIGenerator generator;
+    private final CIValidator validator;
     private final GeneratedFileWriter writer;
 
-    public CIGenerationService(ProjectScanner scanner, CIGenerator generator, GeneratedFileWriter writer) {
+    public CIGenerationService(ProjectScanner scanner, CIGenerator generator,
+            CIValidator validator, GeneratedFileWriter writer) {
         this.scanner = scanner;
         this.generator = generator;
+        this.validator = validator;
         this.writer = writer;
     }
 
@@ -41,9 +46,15 @@ public class CIGenerationService {
         return generator.generate(config);
     }
 
-    /** Generates the CI file and saves it in the project. Returns the file's location. */
+    /** Generates, validates and saves the CI file. Returns the file's location. */
     public Path generateAndWrite(Path projectRoot) {
-        Path written = writer.write(projectRoot, generate(projectRoot));
+        GeneratedFile file = generate(projectRoot);
+        ValidationResult result = validator.validate(file.content());
+        if (!result.valid()) {
+            throw new IllegalStateException("Generated workflow failed validation: " + result.errors());
+        }
+        result.warnings().forEach(warning -> log.warn("Validation warning: {}", warning));
+        Path written = writer.write(projectRoot, file);
         log.info("Wrote {}", written);
         return written;
     }
