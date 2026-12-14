@@ -4,11 +4,11 @@ import static com.autoci.validator.WorkflowCheck.asList;
 import static com.autoci.validator.WorkflowCheck.asMap;
 
 import java.util.Map;
-import java.util.List;
-import java.util.regex.Pattern;
 
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+
+import com.autoci.rules.CIPolicy;
 
 /** Each step: only allowlisted actions, supported Java versions, allowed commands. */
 @Component
@@ -19,15 +19,6 @@ public class StepCheck implements WorkflowCheck {
     static final Map<String, String> ALLOWED_ACTIONS = Map.of(
             "actions/checkout", "v7",
             "actions/setup-java", "v6");
-
-    /** Java LTS releases available from Temurin. */
-    static final List<String> SUPPORTED_JAVA_VERSIONS = List.of("8", "11", "17", "21", "25");
-
-    /**
-     * Maven or the Maven wrapper with plain arguments only. Characters such as
-     * {@code ; | & $ `} are not allowed, so no second command can be chained on.
-     */
-    private static final Pattern ALLOWED_COMMAND = Pattern.compile("(mvn|\\./mvnw)( [-A-Za-z0-9.=:_,/]+)*");
 
     @Override
     public void check(Map<?, ?> workflow, Findings findings) {
@@ -77,14 +68,14 @@ public class StepCheck implements WorkflowCheck {
     private static void checkJavaVersion(Object version, String where, Findings findings) {
         if (version == null) {
             findings.error(where + ": setup-java needs a 'java-version'");
-        } else if (!SUPPORTED_JAVA_VERSIONS.contains(String.valueOf(version))) {
+        } else if (!CIPolicy.isSupportedJavaVersion(String.valueOf(version))) {
             findings.error(where + ": unsupported Java version '" + version + "' (supported: "
-                    + SUPPORTED_JAVA_VERSIONS + ")");
+                    + CIPolicy.SUPPORTED_JAVA_VERSIONS + ")");
         }
     }
 
     private static void checkCommand(String command, String where, Findings findings) {
-        if (!ALLOWED_COMMAND.matcher(command).matches()) {
+        if (!CIPolicy.isAllowedCommand(command)) {
             findings.error(where + ": command not allowed; only mvn or ./mvnw with plain "
                     + "arguments may run");
         }

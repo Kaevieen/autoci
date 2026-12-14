@@ -29,8 +29,8 @@ public class CIController {
     }
 
     @PostMapping("/generate")
-    public GenerationResult generate(@RequestBody ProjectRequest request) {
-        return generationService.preview(request.toPath());
+    public GenerationResult generate(@RequestBody GenerateRequest request) {
+        return generationService.preview(request.toPath(), request.recommendation());
     }
 
     @PostMapping("/validate")

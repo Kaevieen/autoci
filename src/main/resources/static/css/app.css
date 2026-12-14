@@ -67,3 +67,7 @@ dd { margin: 0; font-weight: 600; }
 .warnings li { color: var(--warn); }
 .status-ok { color: var(--ok); font-weight: 600; }
 .status-bad { color: var(--error); font-weight: 600; }
+
+.decisions { list-style: none; padding-left: 0; }
+.decisions .accepted { color: var(--ok); }
+.decisions .rejected { color: var(--error); }

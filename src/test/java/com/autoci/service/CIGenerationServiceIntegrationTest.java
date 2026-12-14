@@ -56,7 +56,7 @@ class CIGenerationServiceIntegrationTest {
 
     @Test
     void rejectsFolderThatIsNotAJavaMavenProject() {
-        assertThatThrownBy(() -> service.generate(project))
+        assertThatThrownBy(() -> service.preview(project))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

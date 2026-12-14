@@ -5,6 +5,7 @@
 const $ = (id) => document.getElementById(id);
 
 let lastPath = "";
+let lastRecommendation = null;
 let aiRequestId = 0; // ignores AI answers that arrive after a newer analysis started
 
 /** POSTs JSON and returns the parsed response, or throws with the server's error message. */
@@ -152,6 +153,7 @@ $("recommend-button").addEventListener("click", (event) => {
             const rec = await postJson("/api/ai/recommend", { projectPath });
             if (projectPath !== lastPath) return; // a different project was analyzed meanwhile
             $("recommend-status").textContent = "";
+            lastRecommendation = rec;
             showRecommendation(rec);
         } catch (error) {
             $("recommend-status").textContent = `AI recommendations not available: ${error.message}`;
@@ -161,14 +163,34 @@ $("recommend-button").addEventListener("click", (event) => {
 
 // --- Generate ---
 
+/** Generates the CI. With a recommendation, the server's Rules Engine decides what to use. */
+async function generate(recommendation) {
+    const result = await postJson("/api/ci/generate", { projectPath: lastPath, recommendation });
+    $("workflow-path").textContent = result.file.path;
+    $("workflow").value = result.file.content;
+    $("workflow-section").hidden = false;
+    showDecisions(result.decisions);
+    showValidation(result.validation);
+}
+
+function showDecisions(decisions) {
+    const list = $("decision-list");
+    list.replaceChildren();
+    for (const d of decisions) {
+        const li = document.createElement("li");
+        li.className = d.accepted ? "accepted" : "rejected";
+        li.textContent = `${d.accepted ? "✓ Used" : "✗ Rejected"}: ${d.setting} = ${d.suggested} (${d.reason})`;
+        list.append(li);
+    }
+    $("decisions").hidden = decisions.length === 0;
+}
+
 $("generate-button").addEventListener("click", (event) => {
-    withBusy(event.currentTarget, async () => {
-        const result = await postJson("/api/ci/generate", { projectPath: lastPath });
-        $("workflow-path").textContent = result.file.path;
-        $("workflow").value = result.file.content;
-        $("workflow-section").hidden = false;
-        showValidation(result.validation);
-    });
+    withBusy(event.currentTarget, () => generate(null));
+});
+
+$("generate-ai-button").addEventListener("click", (event) => {
+    withBusy(event.currentTarget, () => generate(lastRecommendation));
 });
 
 // --- Validate ---

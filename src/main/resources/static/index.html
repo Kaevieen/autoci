@@ -47,7 +47,8 @@
         <div id="recommend-result" hidden>
             <dl id="recommendations"></dl>
             <ul id="recommend-reasons"></ul>
-            <p class="hint">Suggestions only: not applied yet. AutoCI's rules will check them before use.</p>
+            <p class="hint">Suggestions only. AutoCI's rules check each one before anything is used.</p>
+            <button id="generate-ai-button" type="button">Generate CI with these recommendations</button>
         </div>
     </section>
 
@@ -57,6 +58,10 @@
             <code id="workflow-path"></code>: review and edit below, then validate.
             Nothing is saved to your project.
         </p>
+        <div id="decisions" hidden>
+            <h3>What AutoCI did with the AI's suggestions</h3>
+            <ul id="decision-list" class="decisions"></ul>
+        </div>
         <textarea id="workflow" spellcheck="false" rows="22" aria-label="Workflow YAML"></textarea>
         <div class="row">
             <button id="validate-button" type="button">Validate</button>
