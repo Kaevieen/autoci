@@ -10,9 +10,12 @@ import java.util.Map;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
+import com.autoci.logs.FailureReport;
 import com.autoci.model.AIRecommendation;
+import com.autoci.model.FailureExplanation;
 import com.autoci.model.ProjectAnalysis;
 import com.autoci.model.ProjectInfo;
+import com.autoci.security.SecretRedactor;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -23,17 +26,24 @@ public class LlmAIService implements AIService {
     private final AIClient client;
     private final ProjectAnalysisParser analysisParser;
     private final CIRecommendationParser recommendationParser;
+    private final FailureExplanationParser failureParser;
+    private final SecretRedactor redactor;
     private final String analysisPrompt;
     private final String recommendationPrompt;
+    private final String failurePrompt;
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
     public LlmAIService(AIClient client, ProjectAnalysisParser analysisParser,
-            CIRecommendationParser recommendationParser) {
+            CIRecommendationParser recommendationParser, FailureExplanationParser failureParser,
+            SecretRedactor redactor) {
         this.client = client;
         this.analysisParser = analysisParser;
         this.recommendationParser = recommendationParser;
+        this.failureParser = failureParser;
+        this.redactor = redactor;
         this.analysisPrompt = loadPrompt("prompts/project-analysis.txt");
         this.recommendationPrompt = loadPrompt("prompts/ci-recommendation.txt");
+        this.failurePrompt = loadPrompt("prompts/failure-explanation.txt");
     }
 
     @Override
@@ -44,6 +54,24 @@ public class LlmAIService implements AIService {
     @Override
     public AIRecommendation recommendCI(ProjectInfo project, List<String> topLevelEntries) {
         return recommendationParser.parse(ask(recommendationPrompt, project, topLevelEntries));
+    }
+
+    @Override
+    public FailureExplanation explainFailure(FailureReport report) {
+        String facts = jsonMapper.writeValueAsString(failureFacts(report));
+        // The report is already redacted; this second pass guards the AI boundary itself.
+        return failureParser.parse(client.completeJson(new AIPrompt(failurePrompt, redactor.redact(facts))));
+    }
+
+    /** The parser's findings only: never the full log, never the hint text (the AI should judge for itself). */
+    private static Map<String, Object> failureFacts(FailureReport report) {
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("category", report.category());
+        facts.put("failedStep", report.failedStep());
+        facts.put("failedTests", report.failedTests());
+        facts.put("errorLines", report.errorLines());
+        facts.put("logExcerpt", report.excerpt());
+        return facts;
     }
 
     private String ask(String systemPrompt, ProjectInfo project, List<String> topLevelEntries) {

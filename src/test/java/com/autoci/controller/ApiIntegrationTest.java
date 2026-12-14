@@ -212,4 +212,27 @@ class ApiIntegrationTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.detail").value(containsString("GITHUB_TOKEN")));
     }
+
+    // --- POST /api/ai/explain-failure ---
+
+    @Test
+    void explainFailureNeedsAI() throws Exception {
+        postJson("/api/ai/explain-failure", "{\"log\": \"[ERROR] There are test failures.\"}")
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void explainFailureNeedsExactlyOneSource() throws Exception {
+        postJson("/api/ai/explain-failure", "{}").andExpect(status().isBadRequest());
+        postJson("/api/ai/explain-failure", "{\"log\": \"x\", \"repository\": \"o/r\", \"jobId\": 1}")
+                .andExpect(status().isBadRequest());
+        postJson("/api/ai/explain-failure", "{\"repository\": \"../x\", \"jobId\": 1}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void explainFailureSkipsLogsWithoutAFailure() throws Exception {
+        postJson("/api/ai/explain-failure", "{\"log\": \"[INFO] BUILD SUCCESS\"}")
+                .andExpect(status().isUnprocessableContent());
+    }
 }
