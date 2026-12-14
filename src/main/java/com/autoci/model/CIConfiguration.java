@@ -47,7 +47,7 @@ public record CIConfiguration(
     public static CIConfiguration defaultFor(ProjectInfo project) {
         Objects.requireNonNull(project, "project must not be null");
         if (!project.isSupported()) {
-            throw new IllegalArgumentException("No CI defaults for "
+            throw new UnsupportedProjectException("No CI defaults for "
                     + project.language() + " + " + project.buildTool() + " projects yet");
         }
         boolean runTests = project.hasTests();

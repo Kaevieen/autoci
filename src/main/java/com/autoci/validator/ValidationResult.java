@@ -2,6 +2,8 @@ package com.autoci.validator;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * Outcome of validating a CI file.
  *
@@ -15,7 +17,8 @@ public record ValidationResult(List<String> errors, List<String> warnings) {
         warnings = List.copyOf(warnings);
     }
 
-    /** Valid means no errors; warnings are allowed. */
+    /** Valid means no errors; warnings are allowed. Included in JSON responses. */
+    @JsonProperty("valid")
     public boolean valid() {
         return errors.isEmpty();
     }

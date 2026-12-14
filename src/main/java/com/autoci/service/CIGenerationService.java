@@ -46,10 +46,17 @@ public class CIGenerationService {
         return generator.generate(config);
     }
 
+    /** Generates the CI file and validates it, without saving anything. */
+    public GenerationResult preview(Path projectRoot) {
+        GeneratedFile file = generate(projectRoot);
+        return new GenerationResult(file, validator.validate(file.content()));
+    }
+
     /** Generates, validates and saves the CI file. Returns the file's location. */
     public Path generateAndWrite(Path projectRoot) {
-        GeneratedFile file = generate(projectRoot);
-        ValidationResult result = validator.validate(file.content());
+        GenerationResult preview = preview(projectRoot);
+        GeneratedFile file = preview.file();
+        ValidationResult result = preview.validation();
         if (!result.valid()) {
             throw new IllegalStateException("Generated workflow failed validation: " + result.errors());
         }
