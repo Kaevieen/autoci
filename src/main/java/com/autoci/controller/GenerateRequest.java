@@ -1,19 +1,13 @@
 package com.autoci.controller;
 
-import java.nio.file.Path;
-
 import com.autoci.model.AIRecommendation;
 
 /**
- * Body of POST /api/ci/generate.
+ * Body of POST /api/ci/generate: a project (folder or repository) and optionally
+ * the AI recommendation that /api/ai/recommend returned.
  *
- * <p>{@code recommendation} is optional: usually the one /api/ai/recommend returned.
- * It comes from the browser, so it is untrusted, which is fine: the Rules Engine
- * treats every recommendation as untrusted anyway.
+ * <p>The recommendation comes from the browser, so it is untrusted, which is fine:
+ * the Rules Engine treats every recommendation as untrusted anyway.
  */
-public record GenerateRequest(String projectPath, AIRecommendation recommendation) {
-
-    public Path toPath() {
-        return new ProjectRequest(projectPath).toPath();
-    }
+public record GenerateRequest(String projectPath, String repository, AIRecommendation recommendation) {
 }

@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.autoci.model.AIRecommendation;
 import com.autoci.model.ProjectAnalysis;
 import com.autoci.service.AIProjectService;
+import com.autoci.service.ProjectLocator;
+import com.autoci.service.ProjectWorkspace;
 
 /**
  * AI features. Separate from /api/projects/analyze on purpose: AI answers can take
@@ -18,19 +20,25 @@ import com.autoci.service.AIProjectService;
 public class AIController {
 
     private final AIProjectService aiProjectService;
+    private final ProjectLocator locator;
 
-    public AIController(AIProjectService aiProjectService) {
+    public AIController(AIProjectService aiProjectService, ProjectLocator locator) {
         this.aiProjectService = aiProjectService;
+        this.locator = locator;
     }
 
     @PostMapping("/analyze")
     public ProjectAnalysis analyze(@RequestBody ProjectRequest request) {
-        return aiProjectService.analyzeWithAI(request.toPath());
+        try (ProjectWorkspace workspace = locator.open(request.projectPath(), request.repository())) {
+            return aiProjectService.analyzeWithAI(workspace.path());
+        }
     }
 
     /** Suggestions only: nothing here changes the generated CI. */
     @PostMapping("/recommend")
     public AIRecommendation recommend(@RequestBody ProjectRequest request) {
-        return aiProjectService.recommendWithAI(request.toPath());
+        try (ProjectWorkspace workspace = locator.open(request.projectPath(), request.repository())) {
+            return aiProjectService.recommendWithAI(workspace.path());
+        }
     }
 }

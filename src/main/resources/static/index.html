@@ -16,7 +16,12 @@
     <section>
         <h2>Repository</h2>
         <form id="analyze-form">
-            <label for="project-path">Project folder on this machine</label>
+            <fieldset class="source">
+                <legend>Where is the project?</legend>
+                <label><input type="radio" name="source" value="local" checked> Folder on this machine</label>
+                <label><input type="radio" name="source" value="github"> GitHub repository</label>
+            </fieldset>
+            <label for="project-path" id="project-label">Project folder</label>
             <div class="row">
                 <input id="project-path" type="text" placeholder="/path/to/project" required>
                 <button type="submit">Analyze project</button>
@@ -67,7 +72,9 @@
             <button id="validate-button" type="button">Validate</button>
             <button id="copy-button" type="button" class="secondary">Copy</button>
             <button id="download-button" type="button" class="secondary">Download ci.yml</button>
+            <button id="pull-request-button" type="button" hidden>Create pull request</button>
         </div>
+        <p id="pull-request-result" aria-live="polite"></p>
         <div id="validation" aria-live="polite"></div>
     </section>
 </main>

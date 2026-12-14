@@ -9,6 +9,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.autoci.service.CIGenerationService;
 import com.autoci.service.GenerationResult;
+import com.autoci.service.ProjectLocator;
+import com.autoci.service.ProjectWorkspace;
 import com.autoci.validator.CIValidator;
 import com.autoci.validator.ValidationResult;
 
@@ -22,15 +24,19 @@ public class CIController {
 
     private final CIGenerationService generationService;
     private final CIValidator validator;
+    private final ProjectLocator locator;
 
-    public CIController(CIGenerationService generationService, CIValidator validator) {
+    public CIController(CIGenerationService generationService, CIValidator validator, ProjectLocator locator) {
         this.generationService = generationService;
         this.validator = validator;
+        this.locator = locator;
     }
 
     @PostMapping("/generate")
     public GenerationResult generate(@RequestBody GenerateRequest request) {
-        return generationService.preview(request.toPath(), request.recommendation());
+        try (ProjectWorkspace workspace = locator.open(request.projectPath(), request.repository())) {
+            return generationService.preview(workspace.path(), request.recommendation());
+        }
     }
 
     @PostMapping("/validate")

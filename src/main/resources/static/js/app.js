@@ -4,7 +4,7 @@
 
 const $ = (id) => document.getElementById(id);
 
-let lastPath = "";
+let lastSource = null; // { projectPath } or { repository }
 let lastRecommendation = null;
 let aiRequestId = 0; // ignores AI answers that arrive after a newer analysis started
 
@@ -38,6 +38,25 @@ async function withBusy(button, action) {
         button.disabled = false;
     }
 }
+
+// --- Project source: local folder or GitHub repository ---
+
+const isGitHub = () => document.querySelector('input[name="source"]:checked').value === "github";
+
+for (const radio of document.querySelectorAll('input[name="source"]')) {
+    radio.addEventListener("change", () => {
+        $("project-label").textContent = isGitHub() ? "Repository (owner/name)" : "Project folder";
+        $("project-path").placeholder = isGitHub() ? "octocat/hello-world" : "/path/to/project";
+    });
+}
+
+/** The request fields naming the current project. */
+function currentSource() {
+    const value = $("project-path").value.trim();
+    return isGitHub() ? { repository: value } : { projectPath: value };
+}
+
+const sameSource = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // --- Analyze ---
 
@@ -74,15 +93,17 @@ $("analyze-form").addEventListener("submit", (event) => {
     withBusy(button, async () => {
         showMessage("");
         $("workflow-section").hidden = true;
-        lastPath = $("project-path").value.trim();
-        showAnalysis(await postJson("/api/projects/analyze", { projectPath: lastPath }));
-        loadAIInsights(lastPath); // not awaited: scanner results show without waiting for AI
+        lastSource = currentSource();
+        lastRecommendation = null;
+        $("pull-request-result").replaceChildren();
+        showAnalysis(await postJson("/api/projects/analyze", lastSource));
+        loadAIInsights(lastSource); // not awaited: scanner results show without waiting for AI
     });
 });
 
 // --- AI insights (optional: AI may be off or slow) ---
 
-async function loadAIInsights(projectPath) {
+async function loadAIInsights(source) {
     const requestId = ++aiRequestId;
     $("ai-section").hidden = false;
     $("ai-result").hidden = true;
@@ -90,7 +111,7 @@ async function loadAIInsights(projectPath) {
     $("recommend-status").textContent = "";
     $("ai-status").textContent = "Asking AI…";
     try {
-        const analysis = await postJson("/api/ai/analyze", { projectPath });
+        const analysis = await postJson("/api/ai/analyze", source);
         if (requestId !== aiRequestId) return;
         $("ai-summary").textContent = analysis.summary;
         $("ai-type").textContent = analysis.projectType;
@@ -145,13 +166,13 @@ function showRecommendation(rec) {
 }
 
 $("recommend-button").addEventListener("click", (event) => {
-    const projectPath = lastPath;
+    const source = lastSource;
     withBusy(event.currentTarget, async () => {
         $("recommend-status").textContent = "Asking AI…";
         $("recommend-result").hidden = true;
         try {
-            const rec = await postJson("/api/ai/recommend", { projectPath });
-            if (projectPath !== lastPath) return; // a different project was analyzed meanwhile
+            const rec = await postJson("/api/ai/recommend", source);
+            if (!sameSource(source, lastSource)) return; // a different project was analyzed meanwhile
             $("recommend-status").textContent = "";
             lastRecommendation = rec;
             showRecommendation(rec);
@@ -165,10 +186,12 @@ $("recommend-button").addEventListener("click", (event) => {
 
 /** Generates the CI. With a recommendation, the server's Rules Engine decides what to use. */
 async function generate(recommendation) {
-    const result = await postJson("/api/ci/generate", { projectPath: lastPath, recommendation });
+    const result = await postJson("/api/ci/generate", { ...lastSource, recommendation });
     $("workflow-path").textContent = result.file.path;
     $("workflow").value = result.file.content;
     $("workflow-section").hidden = false;
+    $("pull-request-button").hidden = !lastSource.repository;
+    $("pull-request-result").replaceChildren();
     showDecisions(result.decisions);
     showValidation(result.validation);
 }
@@ -245,4 +268,27 @@ $("download-button").addEventListener("click", () => {
     link.download = "ci.yml";
     link.click();
     URL.revokeObjectURL(link.href);
+});
+
+// --- Pull request (GitHub only; nothing happens without the user's confirmation) ---
+
+$("pull-request-button").addEventListener("click", (event) => {
+    const repository = lastSource.repository;
+    const approved = confirm(
+        `Create a new branch and pull request in ${repository} with the workflow shown?\n\n` +
+        "Nothing changes on the default branch until you merge the pull request on GitHub.");
+    if (!approved) return;
+    withBusy(event.currentTarget, async () => {
+        const result = await postJson("/api/github/pull-request", { repository, content: $("workflow").value });
+        const message = document.createElement("span");
+        message.className = "status-ok";
+        message.textContent = "✓ Pull request created: ";
+        const link = document.createElement("a");
+        // Only ever link to an https address, never e.g. a javascript: URL.
+        link.href = result.url.startsWith("https://") ? result.url : "#";
+        link.textContent = result.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        $("pull-request-result").replaceChildren(message, link);
+    });
 });

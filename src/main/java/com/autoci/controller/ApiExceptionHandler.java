@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.autoci.ai.AIResponseException;
 import com.autoci.ai.AIUnavailableException;
+import com.autoci.github.GitHubException;
 import com.autoci.model.UnsupportedProjectException;
 import com.autoci.scanner.InvalidProjectPathException;
 
@@ -43,6 +44,13 @@ public class ApiExceptionHandler {
     public ProblemDetail badAIResponse(AIResponseException e) {
         log.warn("Unusable AI answer: {}", e.getMessage());
         return problem(HttpStatus.BAD_GATEWAY, "Unusable AI answer", e.getMessage());
+    }
+
+    /** GitHub problems carry the status to answer with (404 not found, 409 conflict, 502 GitHub error...). */
+    @ExceptionHandler(GitHubException.class)
+    public ProblemDetail gitHub(GitHubException e) {
+        log.warn("GitHub: {}", e.getMessage());
+        return problem(e.status(), "GitHub", e.getMessage());
     }
 
     private static ProblemDetail problem(HttpStatus status, String title, String detail) {

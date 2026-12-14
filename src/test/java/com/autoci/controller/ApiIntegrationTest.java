@@ -77,7 +77,7 @@ class ApiIntegrationTest {
     void analyzeRejectsBlankPath() throws Exception {
         postJson("/api/projects/analyze", "{\"projectPath\": \"  \"}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("projectPath is required"));
+                .andExpect(jsonPath("$.detail").value("Give either projectPath or repository"));
     }
 
     // --- POST /api/ci/generate ---
@@ -152,5 +152,22 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.decisions[1].accepted").value(false))
                 .andExpect(jsonPath("$.decisions[2].accepted").value(false))
                 .andExpect(jsonPath("$.validation.valid").value(true));
+    }
+
+    // --- Project source and GitHub ---
+
+    @Test
+    void pathAndRepositoryTogetherAreRejected() throws Exception {
+        postJson("/api/projects/analyze", "{\"projectPath\": \"/tmp\", \"repository\": \"a/b\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void invalidRepositoryNameIsRejectedBeforeCallingGitHub() throws Exception {
+        postJson("/api/projects/analyze", "{\"repository\": \"../../etc\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("owner/name")));
+        postJson("/api/github/pull-request", "{\"repository\": \"a/b/c\", \"content\": \"x\"}")
+                .andExpect(status().isBadRequest());
     }
 }

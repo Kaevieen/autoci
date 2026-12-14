@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.autoci.model.ProjectInfo;
 import com.autoci.scanner.ProjectScanner;
+import com.autoci.service.ProjectLocator;
+import com.autoci.service.ProjectWorkspace;
 
 /** Project analysis: what did the scanner detect? */
 @RestController
@@ -14,13 +16,17 @@ import com.autoci.scanner.ProjectScanner;
 public class ProjectController {
 
     private final ProjectScanner scanner;
+    private final ProjectLocator locator;
 
-    public ProjectController(ProjectScanner scanner) {
+    public ProjectController(ProjectScanner scanner, ProjectLocator locator) {
         this.scanner = scanner;
+        this.locator = locator;
     }
 
     @PostMapping("/analyze")
     public ProjectInfo analyze(@RequestBody ProjectRequest request) {
-        return scanner.scan(request.toPath());
+        try (ProjectWorkspace workspace = locator.open(request.projectPath(), request.repository())) {
+            return scanner.scan(workspace.path());
+        }
     }
 }
