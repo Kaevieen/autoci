@@ -1,0 +1,12 @@
+# Free security and version updates for AutoCI's own dependencies.
+# Dependabot opens pull requests; nothing is merged without review.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

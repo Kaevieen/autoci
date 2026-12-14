@@ -99,4 +99,20 @@ class LlmAIServiceTest {
                 .doesNotContain("supersecretvalue")
                 .doesNotContain("hint");
     }
+
+    @Test
+    void everyQuestionIsRedactedOnItsWayOut() {
+        AtomicReference<AIPrompt> sent = new AtomicReference<>();
+        AIClient fakeClient = prompt -> {
+            sent.set(prompt);
+            return "{\"summary\": \"x\", \"projectType\": \"OTHER\"}";
+        };
+        AIService service = new LlmAIService(fakeClient, new ProjectAnalysisParser(), new CIRecommendationParser(),
+                new FailureExplanationParser(), new SecretRedactor());
+
+        // A file name is data from the project too, and could hold a secret.
+        service.analyzeProject(PROJECT, List.of("pom.xml", "backup-ghp_abcdefghijklmnopqrstuvwxyz0123456789.txt"));
+
+        assertThat(sent.get().user()).doesNotContain("ghp_abcdefghijklmnopqrstuvwxyz0123456789").contains("backup-****");
+    }
 }

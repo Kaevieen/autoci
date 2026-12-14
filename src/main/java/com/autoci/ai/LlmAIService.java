@@ -58,9 +58,7 @@ public class LlmAIService implements AIService {
 
     @Override
     public FailureExplanation explainFailure(FailureReport report) {
-        String facts = jsonMapper.writeValueAsString(failureFacts(report));
-        // The report is already redacted; this second pass guards the AI boundary itself.
-        return failureParser.parse(client.completeJson(new AIPrompt(failurePrompt, redactor.redact(facts))));
+        return failureParser.parse(send(failurePrompt, failureFacts(report)));
     }
 
     /** The parser's findings only: never the full log, never the hint text (the AI should judge for itself). */
@@ -75,8 +73,17 @@ public class LlmAIService implements AIService {
     }
 
     private String ask(String systemPrompt, ProjectInfo project, List<String> topLevelEntries) {
-        String facts = jsonMapper.writeValueAsString(facts(project, topLevelEntries));
-        return client.completeJson(new AIPrompt(systemPrompt, facts));
+        return send(systemPrompt, facts(project, topLevelEntries));
+    }
+
+    /**
+     * The single exit to the AI provider: every question goes through here, and
+     * is redacted here, whatever earlier steps already masked. File names or log
+     * lines can contain secrets too.
+     */
+    private String send(String systemPrompt, Map<String, Object> facts) {
+        String json = redactor.redact(jsonMapper.writeValueAsString(facts));
+        return client.completeJson(new AIPrompt(systemPrompt, json));
     }
 
     /**

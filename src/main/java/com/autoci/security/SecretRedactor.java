@@ -1,7 +1,7 @@
 package com.autoci.security;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
@@ -19,21 +19,7 @@ public class SecretRedactor {
     private record Rule(Pattern pattern, String replacement) {
     }
 
-    private static final List<Rule> RULES = List.of(
-            // Whole private key blocks, even when the END line is missing (cut-off log).
-            new Rule(Pattern.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|\\z)",
-                    Pattern.DOTALL), "[REDACTED PRIVATE KEY]"),
-            new Rule(Pattern.compile("\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"), MASK),
-            new Rule(Pattern.compile("\\b(AKIA|ASIA)[0-9A-Z]{16}\\b"), MASK),
-            new Rule(Pattern.compile("\\bAIza[0-9A-Za-z_-]{35}"), MASK),
-            new Rule(Pattern.compile("\\b(sk|gsk|xox[abprs])[-_][A-Za-z0-9_-]{16,}"), MASK),
-            new Rule(Pattern.compile("\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}"), MASK),
-            // https://user:password@host
-            new Rule(Pattern.compile("(?i)\\b([a-z][a-z0-9+.-]*://)[^/\\s:@]+:[^/\\s@]+@"), "$1" + MASK + "@"),
-            new Rule(Pattern.compile("(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}"), "$1 " + MASK),
-            // password=..., "apiKey": "...", AWS_SECRET_ACCESS_KEY: ...
-            new Rule(Pattern.compile("(?i)([\\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|"
-                    + "credentials?)[\\w.-]*['\"]?\\s*[:=]\\s*['\"]?)(?!\\*{3})[^\\s'\",;]{4,}"), "$1" + MASK));
+    private static final List<Rule> RULES = rules();
 
     public String redact(String text) {
         if (text == null || text.isEmpty()) {
@@ -41,9 +27,19 @@ public class SecretRedactor {
         }
         String result = text;
         for (Rule rule : RULES) {
-            Matcher matcher = rule.pattern().matcher(result);
-            result = matcher.replaceAll(rule.replacement());
+            result = rule.pattern().matcher(result).replaceAll(rule.replacement());
         }
         return result;
+    }
+
+    private static List<Rule> rules() {
+        List<Rule> rules = new ArrayList<>();
+        // The whole key block first, so its lines are not masked piece by piece.
+        rules.add(new Rule(SecretPatterns.PRIVATE_KEY_BLOCK, "[REDACTED PRIVATE KEY]"));
+        SecretPatterns.TOKENS.forEach(kind -> rules.add(new Rule(kind.pattern(), MASK)));
+        rules.add(new Rule(SecretPatterns.URL_CREDENTIALS, "$1" + MASK + "@"));
+        rules.add(new Rule(SecretPatterns.AUTH_HEADER, "$1 " + MASK));
+        rules.add(new Rule(SecretPatterns.assignment(4), "$1" + MASK));
+        return List.copyOf(rules);
     }
 }
