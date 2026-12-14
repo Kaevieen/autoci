@@ -5,6 +5,7 @@
 const $ = (id) => document.getElementById(id);
 
 let lastPath = "";
+let aiRequestId = 0; // ignores AI answers that arrive after a newer analysis started
 
 /** POSTs JSON and returns the parsed response, or throws with the server's error message. */
 async function postJson(url, body) {
@@ -74,8 +75,36 @@ $("analyze-form").addEventListener("submit", (event) => {
         $("workflow-section").hidden = true;
         lastPath = $("project-path").value.trim();
         showAnalysis(await postJson("/api/projects/analyze", { projectPath: lastPath }));
+        loadAIInsights(lastPath); // not awaited: scanner results show without waiting for AI
     });
 });
+
+// --- AI insights (optional: AI may be off or slow) ---
+
+async function loadAIInsights(projectPath) {
+    const requestId = ++aiRequestId;
+    $("ai-section").hidden = false;
+    $("ai-result").hidden = true;
+    $("ai-status").textContent = "Asking AI…";
+    try {
+        const analysis = await postJson("/api/ai/analyze", { projectPath });
+        if (requestId !== aiRequestId) return;
+        $("ai-summary").textContent = analysis.summary;
+        $("ai-type").textContent = analysis.projectType;
+        const list = $("ai-observations");
+        list.replaceChildren();
+        for (const observation of analysis.observations) {
+            const li = document.createElement("li");
+            li.textContent = observation;
+            list.append(li);
+        }
+        $("ai-status").textContent = "";
+        $("ai-result").hidden = false;
+    } catch (error) {
+        if (requestId !== aiRequestId) return;
+        $("ai-status").textContent = `AI insights not available: ${error.message}`;
+    }
+}
 
 // --- Generate ---
 

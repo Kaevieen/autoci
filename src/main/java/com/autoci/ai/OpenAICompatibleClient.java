@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.BufferingClientHttpRequestFactory;
+import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -137,11 +139,15 @@ public class OpenAICompatibleClient implements AIClient {
         return text.strip();
     }
 
-    private static JdkClientHttpRequestFactory timeoutFactory(AIProperties properties) {
+    /**
+     * Applies the timeout, and buffers each request so it is sent with a Content-Length
+     * header (some servers and proxies reject bodies sent in chunks). Prompts are small.
+     */
+    private static ClientHttpRequestFactory timeoutFactory(AIProperties properties) {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(properties.timeout()).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
         factory.setReadTimeout(properties.timeout());
-        return factory;
+        return new BufferingClientHttpRequestFactory(factory);
     }
 
     private static void requireText(String value, String name) {

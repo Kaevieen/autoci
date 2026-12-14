@@ -118,4 +118,13 @@ class ApiIntegrationTest {
         postJson("/api/ci/validate", "{\"content\": \"" + huge + "\"}")
                 .andExpect(status().isContentTooLarge());
     }
+
+    // --- POST /api/ai/analyze ---
+
+    @Test
+    void aiAnalyzeReportsUnavailableWhenAIIsOff() throws Exception {
+        postJson("/api/ai/analyze", pathBody(project))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.title").value("AI unavailable"));
+    }
 }
