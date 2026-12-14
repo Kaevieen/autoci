@@ -11,6 +11,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -136,5 +138,44 @@ class GitHubClientTest {
     @Test
     void propertiesNeverPrintTheToken() {
         assertThat(new GitHubProperties(API, "ghp_secret").toString()).doesNotContain("ghp_secret");
+    }
+
+    @Test
+    void readsRecentWorkflowRuns() {
+        GitHubClient github = client("");
+        server.expect(requestTo(API + "/repos/octo/app/actions/runs?per_page=10"))
+                .andRespond(withSuccess("""
+                        {"total_count": 1, "workflow_runs": [{"id": 42, "name": "Java CI",
+                          "display_title": "Add tests", "head_branch": "main", "head_sha": "abc",
+                          "event": "push", "status": "completed", "conclusion": "failure",
+                          "html_url": "https://github.com/octo/app/actions/runs/42",
+                          "created_at": "2026-12-14T09:00:00Z", "run_attempt": 1}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        List<GitHubClient.WorkflowRun> runs = github.workflowRuns(REPO, 10);
+
+        assertThat(runs).singleElement().satisfies(run -> {
+            assertThat(run.id()).isEqualTo(42);
+            assertThat(run.title()).isEqualTo("Add tests");
+            assertThat(run.conclusion()).isEqualTo("failure");
+        });
+    }
+
+    @Test
+    void readsJobsOfARun() {
+        GitHubClient github = client("");
+        server.expect(requestTo(API + "/repos/octo/app/actions/runs/42/jobs"))
+                .andRespond(withSuccess("""
+                        {"total_count": 1, "jobs": [{"id": 7, "name": "build", "status": "completed",
+                          "conclusion": "failure", "html_url": "https://github.com/octo/app/actions/runs/42/job/7",
+                          "steps": [{"name": "Run tests", "status": "completed", "conclusion": "failure", "number": 3}]}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        List<GitHubClient.Job> jobs = github.runJobs(REPO, 42);
+
+        assertThat(jobs).singleElement().satisfies(job -> {
+            assertThat(job.name()).isEqualTo("build");
+            assertThat(job.steps()).extracting(GitHubClient.JobStep::name).containsExactly("Run tests");
+        });
     }
 }

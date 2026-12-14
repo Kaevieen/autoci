@@ -75,3 +75,12 @@ dd { margin: 0; font-weight: 600; }
 fieldset.source { border: none; padding: 0; margin: 0 0 0.75rem; display: flex; gap: 1rem; flex-wrap: wrap; }
 fieldset.source legend { font-weight: 600; margin-bottom: 0.25rem; }
 fieldset.source label { font-weight: normal; display: inline-flex; gap: 0.3rem; align-items: center; }
+
+.runs { list-style: none; padding-left: 0; }
+.runs > li { border-top: 1px solid #ddd; padding: 0.5rem 0; }
+.runs .jobs { margin: 0.4rem 0 0 1rem; }
+.state { font-weight: 600; margin-right: 0.5rem; }
+.state.SUCCESS { color: var(--ok); }
+.state.FAILURE, .state.NEEDS_ACTION { color: var(--error); }
+.state.RUNNING, .state.QUEUED { color: var(--warn); }
+.state.CANCELLED, .state.SKIPPED, .state.UNKNOWN { color: var(--muted); }

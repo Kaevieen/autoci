@@ -3,6 +3,7 @@ package com.autoci.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -168,6 +169,22 @@ class ApiIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(containsString("owner/name")));
         postJson("/api/github/pull-request", "{\"repository\": \"a/b/c\", \"content\": \"x\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    // --- GET /api/github/runs ---
+
+    @Test
+    void runsRejectInvalidRepositoryBeforeCallingGitHub() throws Exception {
+        mockMvc.perform(get("/api/github/runs").param("repository", "../etc"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void jobsRejectInvalidRunId() throws Exception {
+        mockMvc.perform(get("/api/github/runs/0/jobs").param("repository", "octo/app"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/github/runs/abc/jobs").param("repository", "octo/app"))
                 .andExpect(status().isBadRequest());
     }
 }

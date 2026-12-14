@@ -93,12 +93,112 @@ $("analyze-form").addEventListener("submit", (event) => {
     withBusy(button, async () => {
         showMessage("");
         $("workflow-section").hidden = true;
+        startCIStatus({}); // hide the previous project's CI status
         lastSource = currentSource();
         lastRecommendation = null;
         $("pull-request-result").replaceChildren();
         showAnalysis(await postJson("/api/projects/analyze", lastSource));
+        startCIStatus(lastSource);
         loadAIInsights(lastSource); // not awaited: scanner results show without waiting for AI
     });
+});
+
+// --- CI status (GitHub only; read-only) ---
+
+const STATE_LABELS = {
+    SUCCESS: "✓ Passed", FAILURE: "✗ Failed", CANCELLED: "Cancelled", SKIPPED: "Skipped",
+    RUNNING: "● Running", QUEUED: "○ Queued", NEEDS_ACTION: "! Needs approval", UNKNOWN: "Unknown",
+};
+const REFRESH_MS = 60_000; // anonymous GitHub access allows 60 requests an hour
+let ciTimer = null;
+
+async function getJson(url) {
+    const response = await fetch(url);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.detail || data.title || `Request failed (${response.status})`);
+    }
+    return data;
+}
+
+function stateBadge(state) {
+    const badge = document.createElement("span");
+    badge.className = `state ${state}`;
+    badge.textContent = STATE_LABELS[state] ?? state;
+    return badge;
+}
+
+/** A link to GitHub, only if the address is plain https. */
+function gitHubLink(url, text) {
+    if (!url || !url.startsWith("https://")) return document.createTextNode("");
+    const link = document.createElement("a");
+    link.href = url;
+    link.textContent = text;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    return link;
+}
+
+function startCIStatus(source) {
+    clearTimeout(ciTimer);
+    $("ci-section").hidden = !source.repository;
+    $("ci-runs").replaceChildren();
+    if (source.repository) refreshCIStatus();
+}
+
+async function refreshCIStatus() {
+    clearTimeout(ciTimer);
+    const repository = lastSource?.repository;
+    if (!repository) return;
+    $("ci-status").textContent = "Loading…";
+    try {
+        const status = await getJson(`/api/github/runs?repository=${encodeURIComponent(repository)}`);
+        if (repository !== lastSource?.repository) return; // another project was analyzed meanwhile
+        showRuns(status.runs);
+        const active = status.runs.some((run) => run.state === "RUNNING" || run.state === "QUEUED");
+        $("ci-status").textContent = status.runs.length === 0
+            ? "No GitHub Actions runs yet."
+            : `Updated ${new Date().toLocaleTimeString()}${active ? " · refreshing every minute while runs are active" : ""}`;
+        if (active) ciTimer = setTimeout(refreshCIStatus, REFRESH_MS);
+    } catch (error) {
+        $("ci-status").textContent = `CI status not available: ${error.message}`;
+    }
+}
+
+function showRuns(runs) {
+    const list = $("ci-runs");
+    list.replaceChildren();
+    for (const run of runs) {
+        const li = document.createElement("li");
+        const details = document.createElement("span");
+        details.textContent = `${run.workflow} · ${run.title ?? ""} · ${run.branch} @ ${run.commit} · ${run.event} · `;
+        const jobsButton = document.createElement("button");
+        jobsButton.type = "button";
+        jobsButton.className = "secondary";
+        jobsButton.textContent = "Jobs";
+        const jobs = document.createElement("ul");
+        jobs.className = "jobs";
+        jobsButton.addEventListener("click", () => withBusy(jobsButton, () => showJobs(run.id, jobs)));
+        li.append(stateBadge(run.state), details, gitHubLink(run.url, "open on GitHub"), " ", jobsButton, jobs);
+        list.append(li);
+    }
+}
+
+async function showJobs(runId, target) {
+    const repository = encodeURIComponent(lastSource.repository);
+    const jobs = await getJson(`/api/github/runs/${runId}/jobs?repository=${repository}`);
+    target.replaceChildren();
+    for (const job of jobs) {
+        const li = document.createElement("li");
+        const failed = job.failedSteps.length ? ` · failed step: ${job.failedSteps.join(", ")}` : "";
+        li.append(stateBadge(job.state), document.createTextNode(`${job.name}${failed} `), gitHubLink(job.url, "log"));
+        target.append(li);
+    }
+    if (jobs.length === 0) target.textContent = "No jobs.";
+}
+
+$("ci-refresh-button").addEventListener("click", (event) => {
+    withBusy(event.currentTarget, refreshCIStatus);
 });
 
 // --- AI insights (optional: AI may be off or slow) ---

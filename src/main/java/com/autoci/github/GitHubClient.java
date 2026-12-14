@@ -64,6 +64,32 @@ public class GitHubClient {
     record PullResponse(@JsonProperty("html_url") String htmlUrl) {
     }
 
+    /** One GitHub Actions run, as the runs API returns it. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record WorkflowRun(long id, String name, @JsonProperty("display_title") String title,
+            @JsonProperty("head_branch") String branch, @JsonProperty("head_sha") String commit,
+            String event, String status, String conclusion,
+            @JsonProperty("html_url") String url, @JsonProperty("created_at") String createdAt) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record RunsResponse(@JsonProperty("workflow_runs") List<WorkflowRun> runs) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record JobStep(String name, String status, String conclusion) {
+    }
+
+    /** One job of a run, with its steps. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Job(long id, String name, String status, String conclusion,
+            @JsonProperty("html_url") String url, List<JobStep> steps) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record JobsResponse(List<Job> jobs) {
+    }
+
     private final RestClient restClient;
     private final boolean hasToken;
 
@@ -145,6 +171,22 @@ public class GitHubClient {
         return call(repo, () -> restClient.post().uri("/repos/{o}/{n}/pulls", repo.owner(), repo.name())
                 .body(Map.of("title", title, "head", head, "base", base, "body", body))
                 .retrieve().body(PullResponse.class)).htmlUrl();
+    }
+
+    /** The most recent GitHub Actions runs, newest first. Read-only. */
+    public List<WorkflowRun> workflowRuns(GitHubRepository repo, int count) {
+        RunsResponse response = call(repo, () -> restClient.get()
+                .uri("/repos/{o}/{n}/actions/runs?per_page={c}", repo.owner(), repo.name(), count)
+                .retrieve().body(RunsResponse.class));
+        return response.runs() == null ? List.of() : response.runs();
+    }
+
+    /** The jobs (and their steps) of one run. Read-only. */
+    public List<Job> runJobs(GitHubRepository repo, long runId) {
+        JobsResponse response = call(repo, () -> restClient.get()
+                .uri("/repos/{o}/{n}/actions/runs/{id}/jobs", repo.owner(), repo.name(), runId)
+                .retrieve().body(JobsResponse.class));
+        return response.jobs() == null ? List.of() : response.jobs();
     }
 
     /**

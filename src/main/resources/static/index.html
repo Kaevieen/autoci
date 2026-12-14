@@ -36,6 +36,15 @@
         <button id="generate-button" type="button">Generate CI</button>
     </section>
 
+    <section id="ci-section" hidden>
+        <h2>CI status</h2>
+        <div class="row">
+            <button id="ci-refresh-button" type="button" class="secondary">Refresh</button>
+            <span id="ci-status" class="hint" aria-live="polite"></span>
+        </div>
+        <ul id="ci-runs" class="runs"></ul>
+    </section>
+
     <section id="ai-section" hidden>
         <h2>AI insights</h2>
         <p id="ai-status" class="hint" aria-live="polite"></p>
