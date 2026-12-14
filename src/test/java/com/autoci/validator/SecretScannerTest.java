@@ -16,7 +16,7 @@ class SecretScannerTest {
 
     @Test
     void findsTheSharedFormatsAndUrlCredentials() {
-        assertThat(scan("key: AIzaSyA1234567890abcdefghijklmnopqrstuv").errors()).singleElement()
+        assertThat(scan("key: AIza" + "SyA1234567890abcdefghijklmnopqrstuv").errors()).singleElement()
                 .asString().contains("Line 1").contains("Google API key");
         assertThat(scan("x\nrun: git clone https://bot:s3cretpass@example.com/r.git").errors()).singleElement()
                 .asString().contains("Line 2").contains("credential in a URL").doesNotContain("s3cretpass");
