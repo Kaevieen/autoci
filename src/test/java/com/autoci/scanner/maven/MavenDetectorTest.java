@@ -64,7 +64,7 @@ class MavenDetectorTest {
         assertThat(info.buildTool()).isEqualTo(BuildTool.MAVEN);
         assertThat(info.framework()).isEqualTo("Spring Boot");
         assertThat(info.testFramework()).isEqualTo("JUnit");
-        assertThat(info.javaVersion()).isEqualTo("21");
+        assertThat(info.runtimeVersion()).isEqualTo("21");
         assertThat(info.hasTests()).isTrue();
         assertThat(info.hasDocker()).isTrue();
         assertThat(info.isSupported()).isTrue();
@@ -81,7 +81,7 @@ class MavenDetectorTest {
 
         assertThat(info.framework()).isNull();
         assertThat(info.testFramework()).isNull();
-        assertThat(info.javaVersion()).isEqualTo("17");
+        assertThat(info.runtimeVersion()).isEqualTo("17");
         assertThat(info.hasTests()).isFalse();
         assertThat(info.hasDocker()).isFalse();
     }
@@ -108,7 +108,7 @@ class MavenDetectorTest {
                 </project>
                 """);
 
-        assertThat(detector.detect(root).javaVersion()).isEqualTo("8");
+        assertThat(detector.detect(root).runtimeVersion()).isEqualTo("8");
     }
 
     @Test
@@ -120,7 +120,7 @@ class MavenDetectorTest {
 
         assertThat(info.buildTool()).isEqualTo(BuildTool.MAVEN);
         assertThat(info.language()).isEqualTo(Language.JAVA);
-        assertThat(info.javaVersion()).isNull();
+        assertThat(info.runtimeVersion()).isNull();
         assertThat(info.framework()).isNull();
     }
 }

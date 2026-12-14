@@ -14,7 +14,7 @@ import java.util.Objects;
  * @param buildTool     build tool, or UNKNOWN
  * @param framework     e.g. "Spring Boot"; null if none was detected
  * @param testFramework e.g. "JUnit"; null if none was detected
- * @param javaVersion   e.g. "21"; null if not declared in the build file
+ * @param runtimeVersion e.g. "21" for Java, "22" for Node.js; null if the build file declares none
  * @param hasTests      true if a test source folder exists
  * @param hasDocker     true if a Dockerfile exists
  * @param detectedFiles the marker files that led to these conclusions
@@ -25,7 +25,7 @@ public record ProjectInfo(
         BuildTool buildTool,
         String framework,
         String testFramework,
-        String javaVersion,
+        String runtimeVersion,
         boolean hasTests,
         boolean hasDocker,
         List<String> detectedFiles) {
@@ -43,8 +43,13 @@ public record ProjectInfo(
                 null, null, null, false, false, List.of());
     }
 
-    /** True when AutoCI can generate CI for this project (Java + Maven for now). */
+    /** The language + build tool combination AutoCI can generate CI for, or null. */
+    public Stack stack() {
+        return Stack.of(language, buildTool).orElse(null);
+    }
+
+    /** True when AutoCI can generate CI for this project. */
     public boolean isSupported() {
-        return language == Language.JAVA && buildTool == BuildTool.MAVEN;
+        return stack() != null;
     }
 }

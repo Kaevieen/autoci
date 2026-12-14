@@ -69,8 +69,8 @@ function showAnalysis(project) {
         ["Build tool", project.buildTool],
         ["Framework", orNone(project.framework)],
         ["Testing", orNone(project.testFramework)],
-        ["Java version", orNone(project.javaVersion)],
-        ["Tests folder", yesNo(project.hasTests)],
+        [project.language === "JAVASCRIPT" ? "Node.js version" : "Java version", orNone(project.runtimeVersion)],
+        ["Tests", yesNo(project.hasTests)],
         ["Docker", yesNo(project.hasDocker)],
     ];
     const list = $("analysis");
@@ -84,7 +84,7 @@ function showAnalysis(project) {
     }
     $("analysis-section").hidden = false;
     $("generate-button").hidden = !project.supported;
-    showMessage(project.supported ? "" : "AutoCI currently supports Java + Maven projects only.", !project.supported);
+    showMessage(project.supported ? "" : "AutoCI supports Java + Maven and Node.js + npm projects.", !project.supported);
 }
 
 $("analyze-form").addEventListener("submit", (event) => {
@@ -341,9 +341,9 @@ const opinion = (value) => (value === null || value === undefined ? "No opinion"
 function showRecommendation(rec) {
     const rows = [
         ["Triggers", rec.triggers.length ? rec.triggers.map((t) => TRIGGER_NAMES[t]).join(", ") : "No opinion"],
-        ["Java version", rec.javaVersion ?? "No opinion"],
+        ["Runtime version", rec.runtimeVersion ?? "No opinion"],
         ["Run tests", opinion(rec.runTests)],
-        ["Maven cache", opinion(rec.useMavenCache)],
+        ["Dependency cache", opinion(rec.useCache)],
         ["Test command", rec.testCommand ?? "No opinion"],
         ["Build command", rec.buildCommand ?? "No opinion"],
     ];

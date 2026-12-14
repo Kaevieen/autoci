@@ -13,18 +13,18 @@ import java.util.Set;
  * cleaning a command here could hide something suspicious in it.
  *
  * @param triggers      suggested events; empty = no opinion
- * @param javaVersion   e.g. "21"
+ * @param runtimeVersion   e.g. "21"
  * @param runTests      whether CI should run tests
- * @param useMavenCache whether CI should cache Maven downloads
+ * @param useCache whether CI should cache Maven downloads
  * @param testCommand   e.g. "mvn -B test"
  * @param buildCommand  e.g. "mvn -B package"
  * @param reasons       short explanations for the user, at most 5
  */
 public record AIRecommendation(
         Set<Trigger> triggers,
-        String javaVersion,
+        String runtimeVersion,
         Boolean runTests,
-        Boolean useMavenCache,
+        Boolean useCache,
         String testCommand,
         String buildCommand,
         List<String> reasons) {

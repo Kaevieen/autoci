@@ -96,7 +96,7 @@ public class LlmAIService implements AIService {
         facts.put("buildTool", project.buildTool());
         facts.put("framework", project.framework());
         facts.put("testFramework", project.testFramework());
-        facts.put("javaVersion", project.javaVersion());
+        facts.put("runtimeVersion", project.runtimeVersion());
         facts.put("hasTests", project.hasTests());
         facts.put("hasDocker", project.hasDocker());
         facts.put("detectedFiles", project.detectedFiles());

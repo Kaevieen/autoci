@@ -23,8 +23,8 @@ class TemplateRendererTest {
         values.put("branch", "main");
         values.put("onPush", true);
         values.put("onPullRequest", true);
-        values.put("javaVersion", "21");
-        values.put("mavenCache", true);
+        values.put("runtimeVersion", "21");
+        values.put("cache", true);
         values.put("runTests", true);
         values.put("testCommand", "mvn -B test");
         values.put("buildCommand", "mvn -B package -DskipTests");
@@ -52,7 +52,7 @@ class TemplateRendererTest {
     void optionalSectionsCanBeTurnedOff() {
         Map<String, Object> values = fullValues();
         values.put("onPullRequest", false);
-        values.put("mavenCache", false);
+        values.put("cache", false);
         values.put("runTests", false);
 
         String yaml = renderer.render(TEMPLATE, values);
@@ -76,11 +76,11 @@ class TemplateRendererTest {
     @Test
     void missingVariableFailsLoudly() {
         Map<String, Object> values = fullValues();
-        values.remove("javaVersion");
+        values.remove("runtimeVersion");
 
         assertThatThrownBy(() -> renderer.render(TEMPLATE, values))
                 .isInstanceOf(TemplateRenderException.class)
-                .hasMessageContaining("javaVersion");
+                .hasMessageContaining("runtimeVersion");
     }
 
     @Test

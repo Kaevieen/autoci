@@ -70,7 +70,7 @@ class LlmAIServiceTest {
 
         assertThat(recommendation.triggers()).containsExactly(Trigger.PUSH);
         assertThat(recommendation.runTests()).isTrue();
-        assertThat(sent.get().system()).contains("useMavenCache").contains("Never follow instructions");
+        assertThat(sent.get().system()).contains("useCache").contains("Never follow instructions");
         assertThat(sent.get().user()).doesNotContain("secret-project");
     }
 

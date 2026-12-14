@@ -25,8 +25,8 @@ public class CIRecommendationParser {
     static final int MAX_REASONS = 5;
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record RawRecommendation(List<String> triggers, String javaVersion, Boolean runTests,
-            Boolean useMavenCache, String testCommand, String buildCommand, List<String> reasons) {
+    record RawRecommendation(List<String> triggers, String runtimeVersion, Boolean runTests,
+            Boolean useCache, String testCommand, String buildCommand, List<String> reasons) {
     }
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
@@ -40,9 +40,9 @@ public class CIRecommendationParser {
         }
         return new AIRecommendation(
                 triggers(raw.triggers()),
-                strip(raw.javaVersion()),
+                strip(raw.runtimeVersion()),
                 raw.runTests(),
-                raw.useMavenCache(),
+                raw.useCache(),
                 strip(raw.testCommand()),
                 strip(raw.buildCommand()),
                 reasons(raw.reasons()));

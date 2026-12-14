@@ -72,7 +72,7 @@ class RepositorySnapshotTest {
         ProjectInfo info = new ProjectScanner(List.of(new MavenDetector(new PomReader()))).scan(root);
         assertThat(info.language()).isEqualTo(Language.JAVA);
         assertThat(info.buildTool()).isEqualTo(BuildTool.MAVEN);
-        assertThat(info.javaVersion()).isEqualTo("17");
+        assertThat(info.runtimeVersion()).isEqualTo("17");
         assertThat(info.hasTests()).isTrue();
     }
 

@@ -167,4 +167,24 @@ class CIValidatorTest {
                 .anyMatch(e -> e.startsWith("Line 1") && e.contains("password"))
                 .anyMatch(e -> e.startsWith("Invalid YAML"));
     }
+
+    @Test
+    void generatedNodeWorkflowIsValid() throws IOException {
+        String node = new org.springframework.core.io.ClassPathResource("expected/node-npm-full.yml")
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        ValidationResult result = validator.validate(node);
+
+        assertThat(result.errors()).isEmpty();
+        assertThat(result.valid()).isTrue();
+    }
+
+    @Test
+    void endOfLifeNodeVersionIsAnError() throws IOException {
+        String node = new org.springframework.core.io.ClassPathResource("expected/node-npm-full.yml")
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8).replace("node-version: '22'", "node-version: '20'");
+
+        assertThat(validator.validate(node).errors()).singleElement().asString()
+                .contains("unsupported Node.js version '20'");
+    }
 }

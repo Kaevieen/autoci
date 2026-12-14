@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,7 +18,8 @@ import com.autoci.github.GitHubClient.TreeEntry;
  * can read it without changes.
  *
  * <p>Only what detection needs is recreated: folders (up to 3 levels deep), empty
- * placeholder files for root-level names, and the real content of pom.xml.
+ * placeholder files for root-level names, and the real content of the build files
+ * the detectors read (pom.xml, package.json, .nvmrc, .node-version).
  * No source code is ever downloaded.
  */
 @Component
@@ -27,7 +29,8 @@ public class RepositorySnapshot {
 
     static final int MAX_DEPTH = 3;
     static final int MAX_ENTRIES = 20_000;
-    static final String POM = "pom.xml";
+    /** Small build files whose content detection needs. Fixed names: never taken from the repository. */
+    static final List<String> BUILD_FILES = List.of("pom.xml", "package.json", ".nvmrc", ".node-version");
 
     private final GitHubClient github;
 
@@ -52,8 +55,11 @@ public class RepositorySnapshot {
                 }
                 recreate(root, entry);
             }
-            if (Files.exists(root.resolve(POM))) {
-                Files.writeString(root.resolve(POM), github.fileContent(repo, POM, commit));
+            for (String name : BUILD_FILES) {
+                if (Files.exists(root.resolve(name))) {
+                    String content = github.fileContent(repo, name, commit);
+                    Files.writeString(root.resolve(name), content == null ? "" : content);
+                }
             }
             return root;
         } catch (IOException | RuntimeException e) {

@@ -8,13 +8,13 @@ import org.springframework.stereotype.Component;
 
 import com.autoci.model.CIConfiguration;
 import com.autoci.model.Trigger;
+import com.autoci.rules.StackRules;
 
-/** Generates .github/workflows/ci.yml from the Java/Maven template. */
+/** Generates .github/workflows/ci.yml from the template of the configuration's stack. */
 @Component
 public class GitHubActionsGenerator implements CIGenerator {
 
     static final String WORKFLOW_PATH = ".github/workflows/ci.yml";
-    static final String TEMPLATE = "github-actions/java-maven.yml";
 
     private final TemplateRenderer renderer;
 
@@ -25,7 +25,7 @@ public class GitHubActionsGenerator implements CIGenerator {
     @Override
     public GeneratedFile generate(CIConfiguration config) {
         Objects.requireNonNull(config, "config must not be null");
-        return new GeneratedFile(WORKFLOW_PATH, renderer.render(TEMPLATE, templateValues(config)));
+        return new GeneratedFile(WORKFLOW_PATH, renderer.render(StackRules.of(config.stack()).template(), templateValues(config)));
     }
 
     /** Maps the configuration onto the template's variable names. */
@@ -35,8 +35,9 @@ public class GitHubActionsGenerator implements CIGenerator {
         values.put("branch", config.branch());
         values.put("onPush", config.triggers().contains(Trigger.PUSH));
         values.put("onPullRequest", config.triggers().contains(Trigger.PULL_REQUEST));
-        values.put("javaVersion", config.javaVersion());
-        values.put("mavenCache", config.mavenCache());
+        values.put("runtimeVersion", config.runtimeVersion());
+        values.put("cache", config.cache());
+        values.put("installCommand", config.installCommand());
         values.put("runTests", config.runTests());
         values.put("testCommand", config.testCommand());
         values.put("buildCommand", config.buildCommand());

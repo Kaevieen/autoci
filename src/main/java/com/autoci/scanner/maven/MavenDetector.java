@@ -8,6 +8,7 @@ import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import com.autoci.model.BuildTool;
@@ -16,7 +17,9 @@ import com.autoci.model.ProjectInfo;
 import com.autoci.scanner.ProjectDetector;
 
 /** Detects Maven projects: pom.xml marks the build tool, folders and pom contents fill in the rest. */
+/** Runs first: a Java project with a package.json (e.g. for its web frontend) is still a Maven project. */
 @Component
+@Order(1)
 public class MavenDetector implements ProjectDetector {
 
     private static final Logger log = LoggerFactory.getLogger(MavenDetector.class);

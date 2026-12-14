@@ -18,15 +18,15 @@ class CIRecommendationParserTest {
     @Test
     void parsesAFullRecommendation() {
         AIRecommendation rec = parser.parse("""
-                {"triggers": ["push", "pull_request"], "javaVersion": "21", "runTests": true,
-                 "useMavenCache": true, "testCommand": "mvn -B test",
+                {"triggers": ["push", "pull_request"], "runtimeVersion": "21", "runTests": true,
+                 "useCache": true, "testCommand": "mvn -B test",
                  "buildCommand": "mvn -B package -DskipTests", "reasons": ["Tests exist"]}
                 """);
 
         assertThat(rec.triggers()).containsExactly(Trigger.PUSH, Trigger.PULL_REQUEST);
-        assertThat(rec.javaVersion()).isEqualTo("21");
+        assertThat(rec.runtimeVersion()).isEqualTo("21");
         assertThat(rec.runTests()).isTrue();
-        assertThat(rec.useMavenCache()).isTrue();
+        assertThat(rec.useCache()).isTrue();
         assertThat(rec.testCommand()).isEqualTo("mvn -B test");
         assertThat(rec.buildCommand()).isEqualTo("mvn -B package -DskipTests");
         assertThat(rec.reasons()).containsExactly("Tests exist");
@@ -37,7 +37,7 @@ class CIRecommendationParserTest {
         AIRecommendation rec = parser.parse("{}");
 
         assertThat(rec.triggers()).isEmpty();
-        assertThat(rec.javaVersion()).isNull();
+        assertThat(rec.runtimeVersion()).isNull();
         assertThat(rec.runTests()).isNull();
         assertThat(rec.testCommand()).isNull();
         assertThat(rec.reasons()).isEmpty();
@@ -54,7 +54,7 @@ class CIRecommendationParserTest {
 
     @Test
     void numericJavaVersionIsAccepted() {
-        assertThat(parser.parse("{\"javaVersion\": 17}").javaVersion()).isEqualTo("17");
+        assertThat(parser.parse("{\"runtimeVersion\": 17}").runtimeVersion()).isEqualTo("17");
     }
 
     @Test

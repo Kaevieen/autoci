@@ -68,7 +68,7 @@ class FailureLogParserTest {
                 ##[error]Process completed with exit code 1.
                 """);
 
-        assertThat(report.category()).isEqualTo(FailureCategory.JAVA_VERSION_MISMATCH);
+        assertThat(report.category()).isEqualTo(FailureCategory.VERSION_MISMATCH);
     }
 
     @Test
@@ -134,5 +134,62 @@ class FailureLogParserTest {
     void handlesEmptyAndNullLogs() {
         assertThat(parse("").category()).isEqualTo(FailureCategory.NO_FAILURE_FOUND);
         assertThat(parse(null).category()).isEqualTo(FailureCategory.NO_FAILURE_FOUND);
+    }
+
+    // --- Node.js / npm ---
+
+    @Test
+    void jestFailure() {
+        FailureReport report = parse("""
+                ##[group]Run npm test
+                ##[endgroup]
+                FAIL src/calc.test.js
+                  ● Calculator › adds numbers
+                    expect(received).toBe(expected)
+                Tests:       1 failed, 4 passed, 5 total
+                ##[error]Process completed with exit code 1.
+                """);
+
+        assertThat(report.category()).isEqualTo(FailureCategory.TEST_FAILURE);
+        assertThat(report.failedStep()).isEqualTo("npm test");
+        assertThat(report.failedTests()).containsExactly("Calculator › adds numbers");
+    }
+
+    @Test
+    void vitestFailure() {
+        FailureReport report = parse("""
+                 FAIL  src/calc.test.ts > Calculator > adds numbers
+                 Test Files  1 failed (1)
+                ##[error]Process completed with exit code 1.
+                """);
+
+        assertThat(report.category()).isEqualTo(FailureCategory.TEST_FAILURE);
+        assertThat(report.failedTests()).containsExactly("Calculator > adds numbers");
+    }
+
+    @Test
+    void outOfSyncLockFileIsADependencyProblem() {
+        FailureReport report = parse("""
+                npm error code EUSAGE
+                npm error `npm ci` can only install packages when your package.json and package-lock.json are in sync.
+                ##[error]Process completed with exit code 1.
+                """);
+
+        assertThat(report.category()).isEqualTo(FailureCategory.DEPENDENCY_RESOLUTION);
+        assertThat(report.errorLines()).contains("code EUSAGE");
+    }
+
+    @Test
+    void typeScriptErrorIsACompilationError() {
+        assertThat(parse("src/app.ts(3,7): error TS2322: Type 'string' is not assignable to type 'number'.\n"
+                + "##[error]Process completed with exit code 2.\n").category())
+                .isEqualTo(FailureCategory.COMPILATION_ERROR);
+    }
+
+    @Test
+    void wrongNodeVersionIsAVersionMismatch() {
+        assertThat(parse("npm warn EBADENGINE Unsupported engine { required: { node: '>=24' } }\n"
+                + "##[error]Process completed with exit code 1.\n").category())
+                .isEqualTo(FailureCategory.VERSION_MISMATCH);
     }
 }

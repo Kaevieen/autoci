@@ -22,14 +22,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up Java {{javaVersion}}
+      - name: Set up Java {{runtimeVersion}}
         uses: actions/setup-java@v6
         with:
-          java-version: '{{javaVersion}}'
+          java-version: '{{runtimeVersion}}'
           distribution: 'temurin'
-{{#mavenCache}}
+{{#cache}}
           cache: maven
-{{/mavenCache}}
+{{/cache}}
 {{#runTests}}
 
       - name: Test

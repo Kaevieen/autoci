@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import com.autoci.security.SecretRedactor;
 
 /**
- * Reads a GitHub Actions / Maven log and reports what failed. Pure rules, no AI:
+ * Reads a GitHub Actions log (Maven or npm builds) and reports what failed. Pure rules, no AI:
  * the same log always gives the same report.
  */
 @Component
@@ -33,6 +33,7 @@ public class FailureLogParser {
     private static final String GROUP = "##[group]Run ";
     private static final String GH_ERROR = "##[error]";
     private static final String MVN_ERROR = "[ERROR]";
+    private static final Pattern NPM_ERROR = Pattern.compile("^npm (ERR!|error)\\s?");
 
     /** Maven noise that says nothing about the cause. */
     private static final List<String> BOILERPLATE = List.of(
@@ -48,6 +49,11 @@ public class FailureLogParser {
     /** "[ERROR]   FooTest.bar:42 expected..." (the summary at the end of the tests) */
     private static final Pattern SUREFIRE_SUMMARY =
             Pattern.compile("^\\[ERROR\\]\\s{2,}([A-Z][\\w$]*)\\.([\\w$]+)(?::\\d+)?(?:\\s|$)");
+
+    /** Jest: "  ● Calculator › adds numbers" */
+    private static final Pattern JEST_FAILURE = Pattern.compile("^\\s*● (.+ › .+)$");
+    /** Vitest: " FAIL  src/calc.test.ts > Calculator > adds numbers" */
+    private static final Pattern VITEST_FAILURE = Pattern.compile("^\\s*(?:×|FAIL)\\s+\\S+\\.(?:test|spec)\\.[cm]?[jt]sx?\\s+>\\s+(.+)$");
 
     private final SecretRedactor redactor;
 
@@ -69,6 +75,7 @@ public class FailureLogParser {
             if (line.startsWith(GROUP)) {
                 currentStep = line.substring(GROUP.length()).strip();
             }
+            failedTest(line).filter(t -> tests.size() < MAX_TESTS).ifPresent(tests::add);
             String error = errorText(line);
             if (error == null) {
                 continue;
@@ -82,7 +89,6 @@ public class FailureLogParser {
             if (!error.isEmpty() && errors.size() < MAX_ERRORS) {
                 errors.add(error);
             }
-            failedTest(line).filter(t -> tests.size() < MAX_TESTS).ifPresent(tests::add);
         }
 
         FailureCategory category = categorize(lines, firstError >= 0);
@@ -110,6 +116,8 @@ public class FailureLogParser {
             text = line.substring(GH_ERROR.length());
         } else if (line.startsWith(MVN_ERROR)) {
             text = line.substring(MVN_ERROR.length());
+        } else if (NPM_ERROR.matcher(line).find()) {
+            text = NPM_ERROR.matcher(line).replaceFirst("");
         } else {
             return null;
         }
@@ -122,6 +130,12 @@ public class FailureLogParser {
             Matcher m = pattern.matcher(line);
             if (m.find() && !m.group(1).equals("Tests")) {
                 return Optional.of(m.group(1) + "." + m.group(2));
+            }
+        }
+        for (Pattern pattern : List.of(JEST_FAILURE, VITEST_FAILURE)) {
+            Matcher m = pattern.matcher(line);
+            if (m.find()) {
+                return Optional.of(m.group(1).strip());
             }
         }
         return Optional.empty();
@@ -151,18 +165,22 @@ public class FailureLogParser {
         // Order matters: a wrong Java version also shows up as a compilation error,
         // and a missing dependency stops the build before compiling.
         var map = new LinkedHashMap<FailureCategory, Pattern>();
-        map.put(FailureCategory.JAVA_VERSION_MISMATCH, Pattern.compile(
+        map.put(FailureCategory.VERSION_MISMATCH, Pattern.compile(
                 "invalid target release|release version \\d+ not supported|UnsupportedClassVersionError"
                         + "|class file has wrong version|compiled by a more recent version of the Java Runtime"
-                        + "|Unsupported class file major version"));
+                        + "|Unsupported class file major version"
+                        + "|The engine \"node\" is incompatible|Unsupported engine|EBADENGINE"));
         map.put(FailureCategory.DEPENDENCY_RESOLUTION, Pattern.compile(
                 "Could not resolve dependencies|Could not find artifact|Failed to read artifact descriptor"
-                        + "|Could not transfer artifact|Non-resolvable parent POM|PluginResolutionException"));
+                        + "|Could not transfer artifact|Non-resolvable parent POM|PluginResolutionException"
+                        + "|code (ERESOLVE|E404|ETARGET|EINTEGRITY)|package\\.json and package-lock\\.json"
+                        + "|Cannot find module|Module not found"));
         map.put(FailureCategory.COMPILATION_ERROR, Pattern.compile(
-                "COMPILATION ERROR|Compilation failure|cannot find symbol|\\.java:\\[\\d+,\\d+\\]"));
-        map.put(FailureCategory.OUT_OF_MEMORY, Pattern.compile("java\\.lang\\.OutOfMemoryError|Java heap space"));
+                "COMPILATION ERROR|Compilation failure|cannot find symbol|\\.java:\\[\\d+,\\d+\\]|error TS\\d+:"));
+        map.put(FailureCategory.OUT_OF_MEMORY, Pattern.compile("java\\.lang\\.OutOfMemoryError|Java heap space|JavaScript heap out of memory"));
         map.put(FailureCategory.TEST_FAILURE, Pattern.compile(
-                "There are test failures|<<< (FAILURE|ERROR)!|Tests run: \\d+, Failures: [1-9]|Tests run: \\d+, Failures: \\d+, Errors: [1-9]"));
+                "There are test failures|<<< (FAILURE|ERROR)!|Tests run: \\d+, Failures: [1-9]|Tests run: \\d+, Failures: \\d+, Errors: [1-9]"
+                        + "|Tests:\\s+\\d+ failed|Test Files\\s+\\d+ failed|^\\s*\\d+ failing"));
         map.put(FailureCategory.TIMEOUT, Pattern.compile(
                 "exceeded the maximum execution time|The operation was canceled"));
         map.put(FailureCategory.PERMISSION_DENIED, Pattern.compile("Permission denied"));

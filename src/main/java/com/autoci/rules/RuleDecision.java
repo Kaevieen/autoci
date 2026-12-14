@@ -3,7 +3,7 @@ package com.autoci.rules;
 /**
  * What the Rules Engine did with one AI suggestion.
  *
- * @param setting   which setting, e.g. "javaVersion"
+ * @param setting   which setting, e.g. "runtimeVersion"
  * @param suggested what the AI suggested, as text
  * @param accepted  whether it is used in the generated CI
  * @param reason    why, in words the user can read
